@@ -1,0 +1,19 @@
+# Competition data (non-commercial use only, no redistribution): download into data/raw/, never commit
+/data
+# experiment outputs (results go into docs/DESIGN.md)
+/runs
+# competition pages, discussions and third-party notebooks kept for local reference only
+refs/
+# generated submissions
+submissions/*.csv
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+.venv/
+.DS_Store
+.claude/
+*.egg-info/
+.env
+/build

@@ -1,0 +1,6 @@
+# Runtime dependencies (Python 3.12). Versions measured in the local .venv on 2026-11-24.
+numpy
+scipy
+scikit-learn==1.9.1
+scikit-image==0.26.0
+pillow

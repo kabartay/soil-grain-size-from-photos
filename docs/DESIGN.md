@@ -1,0 +1,96 @@
+# Design log
+
+Every decision and measured number, failures included. Rules and host rulings live in
+[COMPETITION.md](COMPETITION.md), data facts in [DATA.md](DATA.md), code layout in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## 1. Problem
+
+24 training soils (127 photos, Motorola Edge / Samsung A52, plus H374 on a Motorola Edge 60 Fusion) and 10 test
+soils (35 photos, iPhone 14 / 16 only) from 5 sites not seen in training. Predict 11-point grading curves; score is the
+mean log-weighted EMD (half the absolute error summed over the first ten points). Only the private leaderboard
+(7 soils) counts. Main difficulties, in order:
+
+1. **Tiny data.** 24 labels, 13 site groups. Any CV gain below about 2 EMD is noise (see section 4).
+2. **Camera and scale shift.** Training photos were downsampled by the host to about 4.6 px/mm; test photos are
+   native iPhone files at 14-20 px/mm. Features must be measured in millimetres on a common scale.
+3. **Soil-type shift.** The training set is mostly gravelly and silty; at least five test soils look like sands, and
+   Muenster and Testfeld Lidl WHV look coarser than most training soils. Only H616 in training is a clean sand.
+4. **Unresolved fines.** At 4.5 px/mm grains under about 0.5 mm are invisible, yet half the metric's weight sits on
+   the five points at or below 0.2 mm.
+
+## 2. Plan
+
+| Step | Status |
+|---|---|
+| Metric replica, repair, submission checker, file parsing, three CV schemes, adoption rule | done 2026-11-24 |
+| Physical-scale texture features (DoG, local std, gradients, spectrum, grey histogram shape) | done 2026-11-24 |
+| Baselines: median curve, ridge on logit-PCA, kNN median, blend | done 2026-11-24 |
+| First candidate submission `submissions/v1_ridge_knn.csv` | written, not submitted (needs the owner's yes) |
+| Pretrained-backbone features (DINOv2 / ConvNeXt) on 4.5 px/mm tiles | next |
+| Coarse-tail measurement on the native-resolution test photos (stone sizes, for Muenster / Testfeld / Audorfring) | next |
+| Sand handling: route by predicted passing at 2 mm; fines prior for clean sands | idea |
+| External labelled data (LUH Deep / Visual Granulometry, CC BY-NC 3.0) | blocked on the licence question (COMPETITION.md) |
+
+## 3. Decisions
+
+| Date | Decision | Why | Evidence |
+|---|---|---|---|
+| 2026-11-24 | Metric uses left endpoints over the first ten points | Formula image on the Evaluation page | `refs/pages/emd_formula.png`; `tests/domain/test_grid_metric.py` |
+| 2026-11-24 | Effective ppm = csv ppm x stored long side / native long side; common scale 4.5 px/mm, area (BOX) downsampling | Training photos are downsampled, csv ppm is native | DATA.md; contact sheets |
+| 2026-11-24 | Centre crop 60% per side | Tray frame and lamp at the edges | full-photo contact sheet |
+| 2026-11-24 | Grey standardised per photo; colour opt-in only | Test cameras differ; public notebooks report colour-only camera-shift EMD 85-113 | `refs/notebooks/soil-grain-size-what-validates-and-what-doesn-t` |
+| 2026-11-24 | Repair = clip + unweighted isotonic regression + 100 at 200 mm | Valid by construction; isotonic beat cummax by about 10 EMD in a public comparison (mostly H374) | `refs/notebooks/soil-cdf-fix-controlled-repair-comparison` |
+| 2026-11-24 | Site groups: same letter, id gap at most 12 (13 groups); `site` is the primary CV | Test soils are all from unseen sites; H366-H374 are near-identical | DATA.md |
+| 2026-11-24 | Adoption: site-group bootstrap CI of the gain above 0 on `site`, `camera` not worse | Soils of one site are not independent | `soilgsd.application.validation.compare` |
+| 2026-11-24 | Nothing from the GRAI2/GRAI3 papers, model or demo, and no published lab results for HPC soils | Host: ineligible for prizes | discussion 747242 |
+| 2026-11-24 | No openspec here (unlike CASMI/Santa) | Six days to the deadline; DESIGN.md is the single log | owner may override |
+
+## 4. Results
+
+Mean EMD (lower is better). `loso` = leave one soil out (24 folds), `site` = leave one site group out (13),
+`camera` = site group out and trained on the other camera's photos only (45 soil-camera units). Features `texture`
+(29 per photo) unless stated; unit `sample` (mean feature vector per soil) unless stated.
+
+| Date | Run (`runs/<name>.json`) | Model | loso | site | camera | Notes |
+|---|---|---|---|---|---|---|
+| 2026-11-24 | b0_median | per-point median curve | 97.25 | 112.87 | 118.43 | constant; public notebooks report 89-90 for the mean curve |
+| 2026-11-24 | b0_ridge | ridge logit-PCA(3), alpha 10 | 41.08 | 45.89 | 47.70 | worst H038, H037, H405 |
+| 2026-11-24 | r_a3 | same, alpha 3 | 43.50 | 50.97 | 55.66 | |
+| 2026-11-24 | r_a30 | same, alpha 30 | 39.65 | 42.72 | 42.70 | **adopted over alpha 10**: site gain +3.17, CI [+1.30, +5.13], 9/13 groups; camera +5.00, CI [+2.95, +6.96] |
+| 2026-11-24 | r_a100 | same, alpha 100 | 39.48 | 42.46 | 43.15 | flat around 30-100 |
+| 2026-11-24 | r_k2 / r_k4 | alpha 30, 2 / 4 PCs | 39.69 / 39.79 | 42.99 / 42.48 | 41.36 / 42.44 | no difference from 3 PCs |
+| 2026-11-24 | r_photo | alpha 30, photo rows, median aggregation | 37.78 | 41.40 | 48.00 | better within camera, worse across cameras: not adopted |
+| 2026-11-24 | b0_knn / knn3 / knn7 | kNN per-point median, k 5 / 3 / 7 | 37.38 / 36.74 / 42.92 | 42.10 / 39.62 / 49.63 | 42.04 / 42.70 / 48.96 | |
+| 2026-11-24 | knn5_photo | kNN k 5, photo rows | 45.63 | 50.13 | 44.55 | worse |
+| 2026-11-24 | blend | mean of ridge alpha 30 and kNN k 5 | 36.88 | 40.98 | 40.55 | best on site and camera, but vs r_a30: site +1.74, CI [-4.12, +7.69]: **not significant**; kept as the v1 candidate because it is never worse |
+
+Reference: public notebooks report honest CV of about 37-38 (leave one soil out) and 39-41 (site-grouped); the
+best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks/soil-psd-physics-not-deep-learning`).
+
+## 5. Submissions
+
+| Date | File | Config | sha | site CV | Public LB (3 soils) |
+|---|---|---|---|---|---|
+| | `submissions/v1_ridge_knn.csv` | `--model ridge+knn --param alpha=30` | | 40.98 | not submitted |
+
+## 6. Findings
+
+- 2026-11-24: v1 test predictions: the sands (Airbus, Kleinkummerfeld) get 90-98% passing 2 mm, as expected. Muenster
+  gets a flat 18.2% from 0.063 to 0.63 mm: the isotonic repair is flattening a non-monotone raw curve, a sign that it
+  lies outside the training range. Audorfring gets 89.8% passing 2 mm although its photos show many 5-15 mm stones:
+  probably too fine. Both are candidates for the coarse-tail measurement step.
+- 2026-11-24: the worst soils in every scheme are H037 and H038 (fine matrix with gravel and cobbles; H038 is one of
+  only two soils with material above 63 mm), then H405 and H516.
+- 2026-11-24: public notebooks (read as text, 12 of them; summary in this section) agree that the public LB order is
+  close to the reverse of CV order, that frozen DINOv2 alone is no better than texture (LOSO 40.9), that colour
+  features fail across phones, and that the gains that held on public LB came from out-of-range handling
+  (cobble anchor for Muenster) and native-resolution grain measurement on test photos.
+
+## 7. Ideas not yet tried
+
+- Pretrained backbone embeddings on 4.5 px/mm tiles, blended with texture (one public notebook: 50/50 blend gave
+  location-grouped 39.2).
+- Coarser common scale (about 1.4 px/mm) to reduce camera sensitivity (one notebook: camera-shift CV 42 -> 35).
+- Train-like degradation of test photos (downsample + JPEG q75) before features: `texture-q75` extractor.
+- Stone-size measurement (watershed / threshold on the native-resolution test photos) for the 2-63 mm points.
+- Monotone output in class-fraction space (`grid.to_fractions`) instead of logit-PCA.

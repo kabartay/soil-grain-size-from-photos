@@ -1,0 +1,20 @@
+# Submitting
+
+CSV-upload competition: the file is made locally and uploaded with the Kaggle CLI. Every submission needs the
+owner's approval first (5 a day, 2 final picks, deadline 2026-11-30 11:00 UTC).
+
+## Steps
+
+1. Commit; the run records the git sha (`+dirty` marks uncommitted package changes).
+2. Cross-validate the configuration and save it: `.venv/bin/python -m soilgsd evaluate ... --name <run>`.
+3. Write the file with the same options: `.venv/bin/python -m soilgsd predict ... --out submissions/<name>.csv`.
+   It runs `check-submission` and prints the ten predicted curves; look at them (sands should not get gravel).
+4. With approval: `kaggle competitions submit soil-grain-size-from-photos -f submissions/<name>.csv -m "<name> <sha>"`.
+5. Record the public score in the submissions table of `docs/DESIGN.md`, with the CV scores next to it. The
+   public score covers 3 soils and is not used to choose between configurations.
+
+## Final picks
+
+Two picks; the better private score counts. Pick by `site` and `camera` CV, preferring two different
+approaches (for example the best texture model and the best blend with a second feature family) over two variants of
+one model. Picks must be reproducible from the repo at a recorded sha (prize condition).

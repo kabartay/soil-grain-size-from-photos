@@ -1,0 +1,32 @@
+[project]
+name = "soilgsd"
+version = "0.1.0"
+description = "Kaggle entry: predict soil grain size distributions (11-point grading curves) from photos"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+authors = [{ name = "Mukharbek Organokov" }]
+readme = "README.md"
+dependencies = ["numpy", "scipy", "scikit-learn", "pillow"]
+
+[project.urls]
+Repository = "https://github.com/kabartay/soil-grain-size-from-photos"
+Competition = "https://www.kaggle.com/competitions/soil-grain-size-from-photos"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["data: needs the competition files in data/raw (skipped when absent)"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["soilgsd*"]

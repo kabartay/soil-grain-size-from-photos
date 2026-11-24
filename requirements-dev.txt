@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest
+ruff
+torch==2.13.0  # optional: pretrained-backbone features (MPS locally)
+timm==1.0.31   # optional: pretrained-backbone features
