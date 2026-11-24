@@ -63,6 +63,8 @@ Mean EMD (lower is better). `loso` = leave one soil out (24 folds), `site` = lea
 | 2026-11-24 | b0_knn / knn3 / knn7 | kNN per-point median, k 5 / 3 / 7 | 37.38 / 36.74 / 42.92 | 42.10 / 39.62 / 49.63 | 42.04 / 42.70 / 48.96 | |
 | 2026-11-24 | knn5_photo | kNN k 5, photo rows | 45.63 | 50.13 | 44.55 | worse |
 | 2026-11-24 | blend | mean of ridge alpha 30 and kNN k 5 | 36.88 | 40.98 | 40.55 | best on site and camera, but vs r_a30: site +1.74, CI [-4.12, +7.69]: **not significant**; kept as the v1 candidate because it is never worse |
+| 2026-11-24 | blend_texture-colour | blend, texture + 4 chromaticity features | 35.96 | 40.70 | 40.50 | vs blend: site +0.29, CI [-2.56, +1.99], 11/13 groups; camera +0.05: not adopted (training cameras only; the iPhone colour shift is untested) |
+| 2026-11-24 | blend_texture-q75 | blend, test and H374 photos JPEG q75 after downsampling | 36.97 | 41.05 | 40.54 | CV changes only through H374, so CV cannot judge it; test predictions to be compared before use |
 
 Reference: public notebooks report honest CV of about 37-38 (leave one soil out) and 39-41 (site-grouped); the
 best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks/soil-psd-physics-not-deep-learning`).
