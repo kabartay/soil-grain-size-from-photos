@@ -15,7 +15,7 @@ them on a log-diameter axis (lower is better, 0 to 500). The competition closes 
 
 > **Status (2026-11-24):** pipeline, metric replica, three validation schemes and first models in place. Best
 > site-grouped CV EMD **40.98** (ridge on logit-PCA blended with a kNN median, on millimetre-scale texture features);
-> the per-point median curve scores 112.87. First candidate submission written, not yet submitted.
+> the per-point median curve scores 112.87. First submission: public LB 51.68 (3 soils).
 
 ## Contents
 

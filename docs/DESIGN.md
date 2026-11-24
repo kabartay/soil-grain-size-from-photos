@@ -25,7 +25,7 @@ mean log-weighted EMD (half the absolute error summed over the first ten points)
 | Metric replica, repair, submission checker, file parsing, three CV schemes, adoption rule | done 2026-11-24 |
 | Physical-scale texture features (DoG, local std, gradients, spectrum, grey histogram shape) | done 2026-11-24 |
 | Baselines: median curve, ridge on logit-PCA, kNN median, blend | done 2026-11-24 |
-| First candidate submission `submissions/v1_ridge_knn.csv` | written, not submitted (needs the owner's yes) |
+| First submission `submissions/v1_ridge_knn.csv` | public LB 51.68 (2026-11-24) |
 | Pretrained-backbone features (DINOv2 / ConvNeXt) on 4.5 px/mm tiles | next |
 | Coarse-tail measurement on the native-resolution test photos (stone sizes, for Muenster / Testfeld / Audorfring) | next |
 | Sand handling: route by predicted passing at 2 mm; fines prior for clean sands | idea |
@@ -73,7 +73,7 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
 
 | Date | File | Config | sha | site CV | Public LB (3 soils) |
 |---|---|---|---|---|---|
-| | `submissions/v1_ridge_knn.csv` | `--model ridge+knn --param alpha=30` | | 40.98 | not submitted |
+| 2026-11-24 | `submissions/v1_ridge_knn.csv` | `--model ridge+knn --param alpha=30` | 374aff4 | 40.98 | 51.68 |
 
 ## 6. Findings
 
@@ -87,6 +87,10 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
   close to the reverse of CV order, that frozen DINOv2 alone is no better than texture (LOSO 40.9), that colour
   features fail across phones, and that the gains that held on public LB came from out-of-range handling
   (cobble anchor for Muenster) and native-resolution grain measurement on test photos.
+
+- 2026-11-24: v1 public LB 51.68 against site CV 40.98. The strongest public notebook went from 51 to 25.6 on public LB
+  with a cobble anchor for Muenster alone, so Muenster is probably one of the 3 public soils and our flat Muenster
+  curve (above) likely dominates this score. Three soils say little about the private 7.
 
 ## 7. Ideas not yet tried
 
