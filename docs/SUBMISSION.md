@@ -15,6 +15,12 @@ owner's approval first (5 a day, 2 final picks, deadline 2026-11-30 11:00 UTC).
 
 ## Final picks
 
+Plan agreed with the owner on 2026-11-25: **v1** (`submissions/v1_ridge_knn.csv`) and **v2**
+(`submissions/v2_v1_priors.csv`, made by `apply-priors` from v1 at `cc357c0`). The two differ mainly on the test
+sands' fines (v1 33-45%, v2 5-11%), so whichever way the truth falls, one pick is on the right side.
+
+## General guidance
+
 Two picks; the better private score counts. Pick by `site` and `camera` CV, preferring two different
 approaches (for example the best texture model and the best blend with a second feature family) over two variants of
 one model. Picks must be reproducible from the repo at a recorded sha (prize condition).

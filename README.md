@@ -15,8 +15,10 @@ test soils. The score is a log-weighted earth mover's distance: the area between
 log-diameter axis, from 0 (perfect) to 500. The competition closes on 2026-11-30 at 11:00 UTC; only the private
 leaderboard (7 of the 10 test soils) counts.
 
-> **Status (2026-11-25).** Best site-grouped CV EMD **40.98**, against 112.87 for the best constant curve. First
-> submission: public leaderboard 51.68, a score on only 3 soils that is not used for selection.
+> **Status (2026-11-25).** Best site-grouped CV EMD **40.98**, against 112.87 for the best constant curve; public
+> notebooks report no honest CV below about 39. Final-pick plan: **v1** (the model as validated; public LB 51.68 on
+> 3 soils) and **v2** = v1 plus fixed physical rules for soils outside the training range (clean sands, cobbles),
+> a deliberate hedge on the test sands' fines, which training data cannot settle.
 
 ## Contents
 
@@ -73,6 +75,7 @@ Mean EMD, lower is better. Every run, including those that did not help, is in
 | Submission | Model | Site CV | Public LB (3 soils) |
 | :--- | :--- | ---: | ---: |
 | v1, 2026-11-24 | ridge + kNN blend | 40.98 | 51.68 |
+| v2, 2026-11-25 | v1 + fixed physical rules (`apply-priors`) | 51.38 on training soils (silty; expected cost of the bet) | not yet submitted |
 
 Tried and not adopted (details in DESIGN.md): colour features, JPEG degradation of test photos, morphological
 granulometry (its signal does not transfer from training to test photos), frozen DINOv2 embeddings alone or
@@ -111,6 +114,7 @@ Run as `.venv/bin/python -m soilgsd <command>`; `--help` lists each command's op
 | `predict [model options] --out PATH` | Fit on every training soil; write and check a submission |
 | `blend-runs RUN ... [--weights W ...] [--name N]` | Average saved runs' held-out curves at fixed weights and score the blend |
 | `blend-submissions FILE ... [--weights W ...] --out PATH` | Average submission files into a new, checked submission |
+| `apply-priors BASE.csv --out PATH` | Apply the fixed clean-sand and coarse-shift rules (`soilgsd/domain/priors.py`) to a submission |
 | `check-submission PATH` | Apply Kaggle's rejection rules; exit status 1 if the file would be rejected |
 
 Model options: `--features` (`texture`, `texture-colour`, `texture-q75`, `granulometry`, `granulometry-coarse`,
@@ -148,7 +152,7 @@ Errors raised on purpose derive from `SoilGsdError` (`DataError`, `Configuration
 Caches and submission files are written atomically. Checks to run before every commit:
 
 ```bash
-.venv/bin/python -m pytest              # 56 tests
+.venv/bin/python -m pytest              # 60 tests
 .venv/bin/ruff check soilgsd tests
 .venv/bin/mypy                          # strict
 ```

@@ -90,7 +90,7 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
 | Date | File | Config | sha | site CV | Public LB (3 soils) |
 |---|---|---|---|---|---|
 | 2026-11-24 | `submissions/v1_ridge_knn.csv` | `--model ridge+knn --param alpha=30` | 374aff4 | 40.98 | 51.68 |
-| 2026-11-25 | `submissions/v2_v1_priors.csv` | `apply-priors submissions/v1_ridge_knn.csv` | SHA_V2 | (51.38 on training, see results) | PENDING |
+| 2026-11-25 | `submissions/v2_v1_priors.csv` | `apply-priors submissions/v1_ridge_knn.csv` | cc357c0 | (51.38 on training, see results) | PENDING |
 
 ## 6. Findings
 
