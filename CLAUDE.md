@@ -13,7 +13,10 @@ Personal Kaggle entry (not Finkele work). Repository, docs and chat are in Engli
 - Final deadline **2026-11-30 11:00 UTC**. 5 submissions a day, 2 final picks; the better of the two private
   scores counts. Ranking is on the **private** leaderboard only (7 of the 10 test soils); the public one is 3
   fixed soils and is probed by others, so it is a sanity check, never a selection criterion.
-- Ask the owner before every Kaggle submission unless told to submit freely.
+- Submissions: the owner allowed `kaggle competitions submit` for this competition on 2026-11-25 (allow rule in
+  `.claude/settings.local.json`). Submit only what follows a plan the owner agreed (e.g. the final-pick plan in
+  docs/SUBMISSION.md), one plain submit command at a time; ask before anything outside such a plan. Record every
+  score in docs/DESIGN.md.
 - **Ineligible (host, discussion 747242):** values digitised from the published GRAI2/GRAI3 sieve curves, any
   other published lab result for the HPC test soils, and running the test photos through the GRAI3 model or demo.
   Never use, download or look these up. Prize eligibility requires handing over code that reproduces the submission.

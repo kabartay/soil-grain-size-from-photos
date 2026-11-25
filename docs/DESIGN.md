@@ -90,7 +90,7 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
 | Date | File | Config | sha | site CV | Public LB (3 soils) |
 |---|---|---|---|---|---|
 | 2026-11-24 | `submissions/v1_ridge_knn.csv` | `--model ridge+knn --param alpha=30` | 374aff4 | 40.98 | 51.68 |
-| 2026-11-25 | `submissions/v2_v1_priors.csv` | `apply-priors submissions/v1_ridge_knn.csv` | cc357c0 | (51.38 on training, see results) | PENDING |
+| 2026-11-25 | `submissions/v2_v1_priors.csv` | `apply-priors submissions/v1_ridge_knn.csv` | cc357c0 | (51.38 on training, see results) | 32.42 |
 
 ## 6. Findings
 
@@ -149,6 +149,11 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
   disagree most on the sands' 0.063 mm point: Hough 41-51% (like v1), SAM 15-25%, fines notebook 5-25%, kNN 5%.
   Flags: one notebook blends other authors' outputs with weights tuned on public LB; two hard-code test-photo
   measurements as constants; the GRAI3 demo notebook drives the ineligible model.
+
+- 2026-11-25: v2 public LB **32.42** against v1 51.68 (3 public soils; Muenster is very likely one of them). The
+  rules were fixed before this submission and stay fixed; the public score is not used to adjust them. It supports the
+  direction of the bet (coarser Muenster and/or clean sands) but cannot say which rule carried the gain or how the 7
+  private soils behave.
 
 ## 7. Ideas not yet tried
 

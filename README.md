@@ -75,7 +75,7 @@ Mean EMD, lower is better. Every run, including those that did not help, is in
 | Submission | Model | Site CV | Public LB (3 soils) |
 | :--- | :--- | ---: | ---: |
 | v1, 2026-11-24 | ridge + kNN blend | 40.98 | 51.68 |
-| v2, 2026-11-25 | v1 + fixed physical rules (`apply-priors`) | 51.38 on training soils (silty; expected cost of the bet) | not yet submitted |
+| v2, 2026-11-25 | v1 + fixed physical rules (`apply-priors`) | 51.38 on training soils (silty; expected cost of the bet) | 32.42 |
 
 Tried and not adopted (details in DESIGN.md): colour features, JPEG degradation of test photos, morphological
 granulometry (its signal does not transfer from training to test photos), frozen DINOv2 embeddings alone or
