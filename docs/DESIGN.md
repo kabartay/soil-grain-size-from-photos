@@ -93,6 +93,8 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
 | 2026-11-24 | `submissions/v1_ridge_knn.csv` | `--model ridge+knn --param alpha=30` | 374aff4 | 40.98 | 51.68 |
 | 2026-11-25 | `submissions/v2_v1_priors.csv` | `apply-priors submissions/v1_ridge_knn.csv` | cc357c0 | (51.38 on training, see results) | 32.42 |
 
+Final picks selected on Kaggle by the owner on 2026-11-25: v1 and v2. Private scores appear after 2026-11-30.
+
 ## 6. Findings
 
 - 2026-11-24: v1 test predictions: the sands (Airbus, Kleinkummerfeld) get 90-98% passing 2 mm, as expected. Muenster

@@ -16,7 +16,7 @@ log-diameter axis, from 0 (perfect) to 500. The competition closes on 2026-11-30
 leaderboard (7 of the 10 test soils) counts.
 
 > **Status (2026-11-25).** Best site-grouped CV EMD **40.98**, against 112.87 for the best constant curve; public
-> notebooks report no honest CV below about 39. Final-pick plan: **v1** (the model as validated; public LB 51.68 on
+> notebooks report no honest CV below about 39. Final picks (selected 2026-11-25): **v1** (the model as validated; public LB 51.68 on
 > 3 soils) and **v2** = v1 plus fixed physical rules for soils outside the training range (clean sands, cobbles),
 > a deliberate hedge on the test sands' fines, which training data cannot settle.
 
