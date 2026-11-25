@@ -20,6 +20,9 @@ from soilgsd.domain.samples import Photo
 FloatArray = NDArray[np.float64]
 """Float64 array alias used throughout the package."""
 
+GroupArray = NDArray[np.int_]
+"""One site label per training row."""
+
 
 @dataclass(frozen=True)
 class Dataset:
@@ -147,8 +150,8 @@ class CurveModel(Protocol):
         """Human-readable description including hyper-parameters."""
         ...
 
-    def fit(self, features: FloatArray, curves: FloatArray) -> CurveModel:
-        """Fit on (n, d) features and (n, 11) curves; returns self."""
+    def fit(self, features: FloatArray, curves: FloatArray, groups: GroupArray | None = None) -> CurveModel:
+        """Fit on (n, d) features and (n, 11) curves, optionally balancing by site labels; returns self."""
         ...
 
     def predict(self, features: FloatArray) -> FloatArray:

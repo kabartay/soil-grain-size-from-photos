@@ -75,6 +75,10 @@ Mean EMD (lower is better). `loso` = leave one soil out (24 folds), `site` = lea
 | 2026-11-25 | d_ridge_a100 / a300 / a1000 / a3000 | DINOv2 ViT-S/14, grey 224 px tiles (50 mm), mean embedding, ridge | 44.32 / 40.94 / 41.23 / 51.03 | 47.79 / 45.33 / 47.10 / 58.47 | 49.52 / 45.78 / 47.82 / 59.63 | matches the public report (LOSO 40.9); weaker than texture |
 | 2026-11-25 | d_knn / d_knn3 / d_blend_a1000 | DINOv2, kNN k 5 / 3, blend | 39.64 / 39.35 / 39.03 | 44.65 / 44.01 / 44.23 | 43.93 / 47.29 / 44.12 | |
 | 2026-11-25 | bx_* (`blend-runs`) | texture blend + DINOv2 run, curve average 1:1 and 2:1 | 36.84-37.97 | 41.31-42.07 | 40.66-41.94 | every mix at or above 40.98 on site: **not adopted** |
+| 2026-11-25 | blend_nobal | blend after adding `--balance` (flag off) | 36.88 | 40.98 | 40.55 | identical to `blend`: the new code path is inert when off |
+| 2026-11-25 | bal_blend / bal_blend_p05 | blend, site-balanced: ridge weights 1/n_site (power 1 / 0.5), kNN at most 1 neighbour per site | 39.34 / 39.06 | 42.92 / 42.84 | 48.37 / 48.15 | vs blend: camera -7.8, CI [-13.0, -1.1]: **significantly worse** |
+| 2026-11-25 | bal_blend_cap2 | same, at most 2 neighbours per site | 38.04 | 41.52 | 40.80 | site -0.54, CI [-3.19, +1.89]: not adopted |
+| 2026-11-25 | bal_ridge / bal_knn / bal_knn_cap2 | balanced ridge alpha 30 / kNN cap 1 / kNN cap 2 | 40.31 / 40.82 / 38.69 | 42.81 / 45.28 / 42.86 | 43.52 / 58.24 / 42.13 | ridge unchanged (site -0.09); kNN cap 1 camera -16.2, CI [-26.4, -4.5] |
 
 Reference: public notebooks report honest CV of about 37-38 (leave one soil out) and 39-41 (site-grouped); the
 best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks/soil-psd-physics-not-deep-learning`).
@@ -113,6 +117,10 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
   lighter soils with fewer shadows, consistent with the sandy test soils rather than a pipeline artefact; finest-scale
   sharpness differs by phone (iPhone 14 lowest, iPhone 16 highest), not by split.
 - 2026-11-25: frozen DINOv2 (grey tiles, Apache-2.0 weights) adds nothing to texture at any fixed blend weight.
+
+- 2026-11-25: **site balancing hurts.** Down-weighting the six-soil site (H366-H374) changes ridge by nothing and
+  makes kNN much worse, above all across cameras: the near-identical soils are useful neighbours, not redundancy
+  (consistent with near-twins crossing site groups, DATA.md). The `--balance` option stays, off by default.
 
 ## 7. Ideas not yet tried
 

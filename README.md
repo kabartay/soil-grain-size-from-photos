@@ -75,8 +75,8 @@ Mean EMD, lower is better. Every run, including those that did not help, is in
 | v1, 2026-11-24 | ridge + kNN blend | 40.98 | 51.68 |
 
 Tried and not adopted (details in DESIGN.md): colour features, JPEG degradation of test photos, morphological
-granulometry (its signal does not transfer from training to test photos), and frozen DINOv2 embeddings, alone or
-blended. Public notebooks report the public leaderboard order running close to the reverse of honest CV.
+granulometry (its signal does not transfer from training to test photos), frozen DINOv2 embeddings alone or
+blended, and site-balanced training (`--balance`). Public notebooks report the public leaderboard order running close to the reverse of honest CV.
 
 ## Quick start
 
@@ -116,7 +116,7 @@ Run as `.venv/bin/python -m soilgsd <command>`; `--help` lists each command's op
 Model options: `--features` (`texture`, `texture-colour`, `texture-q75`, `granulometry`, `granulometry-coarse`,
 `dinov2`; several are concatenated), `--model`
 (`median`, `knn`, `ridge`, `ridge+knn`), `--param name=value` (repeatable), `--unit sample|photo`,
-`--aggregate median|mean`. Invalid input or options end with a one-line message and exit status 2.
+`--aggregate median|mean`, `--balance` (weight training soils by site). Invalid input or options end with a one-line message and exit status 2.
 
 ## Validation
 
@@ -148,7 +148,7 @@ Errors raised on purpose derive from `SoilGsdError` (`DataError`, `Configuration
 Caches and submission files are written atomically. Checks to run before every commit:
 
 ```bash
-.venv/bin/python -m pytest              # 55 tests
+.venv/bin/python -m pytest              # 56 tests
 .venv/bin/ruff check soilgsd tests
 .venv/bin/mypy                          # strict
 ```

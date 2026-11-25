@@ -142,7 +142,7 @@ def load_run(path: str | Path) -> dict[str, Scored]:
 
 
 def _options(args: argparse.Namespace) -> FitOptions:
-    return FitOptions(unit=Unit(args.unit), aggregate=Aggregate(args.aggregate))
+    return FitOptions(unit=Unit(args.unit), aggregate=Aggregate(args.aggregate), balance=args.balance)
 
 
 def cmd_inventory(args: argparse.Namespace) -> int:
@@ -180,7 +180,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     options = _options(args)
     record: dict[str, Any] = {
         "name": args.name, "features": args.features, "model": args.model, "params": params,
-        "unit": str(options.unit), "aggregate": str(options.aggregate), "sha": git_sha(),
+        "unit": str(options.unit), "aggregate": str(options.aggregate), "balance": options.balance, "sha": git_sha(),
         "version": __version__, "created": datetime.now(UTC).isoformat(timespec="seconds"), "schemes": {},
     }  # fmt: skip
     for scheme in map(Scheme, args.schemes):
@@ -295,6 +295,7 @@ def _add_model_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--param", action="append", default=[], help="model keyword, e.g. alpha=30 (repeatable)")
     parser.add_argument("--unit", default=Unit.SAMPLE.value, choices=[u.value for u in Unit])
     parser.add_argument("--aggregate", default=Aggregate.MEDIAN.value, choices=[a.value for a in Aggregate])
+    parser.add_argument("--balance", action="store_true", help="balance training sites (weights / neighbour caps)")
     parser.add_argument("--workers", type=int, default=4, help="feature worker processes (keep <= 4)")
 
 

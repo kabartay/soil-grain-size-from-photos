@@ -16,6 +16,7 @@ from soilgsd.application.ports import CurveModel, FloatArray, PhotoFeatures
 from soilgsd.domain.errors import ConfigurationError, DataError
 from soilgsd.domain.grid import repair
 from soilgsd.domain.metric import pointwise_median
+from soilgsd.domain.samples import site_groups
 
 
 class Unit(StrEnum):
@@ -38,10 +39,13 @@ class Aggregate(StrEnum):
 
 @dataclass(frozen=True)
 class FitOptions:
-    """How photos become training rows and how photo predictions become a sample prediction."""
+    """How photos become training rows, how photo predictions become a sample prediction, and whether models
+    balance training sites (``balance``: site labels from :func:`~soilgsd.domain.samples.site_groups` are passed to
+    ``fit``)."""
 
     unit: Unit = Unit.SAMPLE
     aggregate: Aggregate = Aggregate.MEDIAN
+    balance: bool = False
 
     def __post_init__(self) -> None:
         try:
@@ -82,6 +86,8 @@ def fit_model(
     if len(curves) != len(sample_ids):
         raise ConfigurationError(f"{len(curves)} curves for {len(sample_ids)} sample ids")
     label = dict(zip(sample_ids, curves, strict=True))
+    kept: list[str] = []
+    index = np.empty(0, dtype=np.intp)
     if options.unit is Unit.SAMPLE:
         x, kept = sample_means(features, sample_ids, cameras)
         y = np.asarray([label[s] for s in kept], dtype=np.float64)
@@ -91,7 +97,11 @@ def fit_model(
         y = np.asarray([label[features.photos[i].sample_id] for i in index], dtype=np.float64)
     if not len(x):
         raise DataError(f"no training photos for {len(sample_ids)} samples with cameras {cameras}")
-    return model.fit(x, y)
+    if not options.balance:
+        return model.fit(x, y)
+    site_of = site_groups(list(sample_ids))
+    row_ids = kept if options.unit is Unit.SAMPLE else [features.photos[i].sample_id for i in index]
+    return model.fit(x, y, np.asarray([site_of[s] for s in row_ids], dtype=np.int_))
 
 
 def predict_samples(

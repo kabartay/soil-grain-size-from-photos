@@ -121,3 +121,20 @@ def test_missing_data_folder_raises(tmp_path):
 
     with pytest.raises(DataError):
         KaggleFiles(tmp_path).load()
+
+
+def test_site_balancing():
+    from soilgsd.adapters.models import site_weights
+
+    groups = np.array([0, 0, 0, 1])
+    w = site_weights(groups)
+    assert w[3] == pytest.approx(3 * w[0]) and w.mean() == pytest.approx(1.0)
+    assert np.allclose(site_weights(groups, power=0.0), 1.0)
+    x = np.array([[0.0], [0.1], [0.2], [5.0]])
+    y = np.array([np.r_[np.linspace(5 * i, 90, 10), 100.0] for i in range(4)])
+    knn = KnnMedian(k=2, max_per_site=1).fit(x, y, groups)
+    assert knn.neighbours(np.array([0.0, 0.01, 0.04, 25.0])) == [0, 3]  # one per site
+    assert KnnMedian(k=2).fit(x, y).neighbours(np.array([0.0, 0.01, 0.04, 25.0])) == [0, 1]
+    with pytest.raises(ConfigurationError):
+        RidgeLogitPca().fit(x, y, groups[:2])
+    assert RidgeLogitPca(alpha=1.0).fit(x, y, groups).predict(x).shape == (4, N_POINTS)
