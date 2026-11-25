@@ -122,6 +122,31 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
   makes kNN much worse, above all across cameras: the near-identical soils are useful neighbours, not redundancy
   (consistent with near-twins crossing site groups, DATA.md). The `--balance` option stays, off by default.
 
+- 2026-11-25: **the sands are the big disagreement, not Muenster.** Against the per-point median of 10 public
+  notebook submissions (`scripts/experiments/public_outputs.py`; GRAI3 demo output deliberately not fetched), v1
+  differs by 27-59 EMD on each of the seven Airbus and Kleinkummerfeld soils: v1 gives 33-45% fines and 70-85% passing
+  0.2 mm, the public median 12-24% fines and 35-55%. Consensus is not truth (several notebooks share a hand-set
+  clean-sand fines rule), but the cause on our side is clear: in texture space every test soil is 4-10 units from its
+  nearest training soil (training soils: median 1.9; Muenster 20), and the sands' nearest neighbours are silty soils
+  (28-74% fines). Only H616 is a clean sand.
+- 2026-11-25: **physical limit and an asymmetry.** At 4.5 px/mm a 0.2 mm grain is under a pixel, so the training photos
+  cannot separate silt from fine sand. The test photos are native (14-20 px/mm; 0.2 mm = 3-4 px), so the sand range
+  is measurable on them, but no training label exists at that resolution except H374 (12.5 px/mm). Any use must be a
+  physical measurement (grain sizes in millimetres), not a learned mapping.
+
+- 2026-11-25: **second public-notebook review** (10 notebooks pulled as text, run logs fetched; nothing executed;
+  GRAI3 demo output not fetched). No notebook reports an honest site-grouped or cross-camera CV below about 39:
+  Fourier-spectrum control (same family as ours) LOSO 37.98 / site 39.41 / cross-camera 41.31, spectrum PCs worse
+  across cameras; Hough-geometry pipeline LOSO 37.07 / 15-location 39.46 (public 44.31); MobileNet "soil-arena" OOF
+  33.6-36.5 on 4 non-site-grouped folds with the epoch picked on the validation fold (optimistic). Our 40.98 site
+  CV is at that frontier. The public gains (to 20-26) all come from test-specific priors that CV cannot check:
+  Muenster cobble step 57.45 -> 36.19 (SAM stone areas on native test photos, calibrated on H374 alone),
+  clean-sand fines prior 66.0 -> 57.1, 0.2 mm log-interpolation 46.2 -> 43.8, native-resolution grain measurement
+  57.1 -> 55.0 (resolution-sensitive: one soil's 0.63 mm share is 24.2% at full and 2.5% at 0.7x scale). Pipelines
+  disagree most on the sands' 0.063 mm point: Hough 41-51% (like v1), SAM 15-25%, fines notebook 5-25%, kNN 5%.
+  Flags: one notebook blends other authors' outputs with weights tuned on public LB; two hard-code test-photo
+  measurements as constants; the GRAI3 demo notebook drives the ineligible model.
+
 ## 7. Ideas not yet tried
 
 - Pretrained backbone embeddings on 4.5 px/mm tiles, blended with texture (one public notebook: 50/50 blend gave
