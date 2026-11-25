@@ -1,6 +1,8 @@
 """Command-line interface: the only place where adapters are wired to the application layer.
 
-Run ``.venv/bin/python -m soilgsd <command> --help`` for each command's options.
+Run ``.venv/bin/python -m soilgsd <command> --help`` for each command's options. Deliberate errors
+(:class:`~soilgsd.domain.errors.SoilGsdError`) are reported as one line on stderr with exit code 2; a failed
+submission check exits with 1.
 """
 
 from __future__ import annotations
@@ -10,161 +12,234 @@ import json
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
-from soilgsd.adapters.feature_cache import photo_features
+from soilgsd import __version__
+from soilgsd.adapters.feature_cache import FeatureCache
 from soilgsd.adapters.files import KaggleFiles
-from soilgsd.adapters.images import ScaleSpec, open_photo
-from soilgsd.adapters.models import Blend, KnnMedian, MedianCurve, RidgeLogitPca
+from soilgsd.adapters.images import PhotoScaler, ScaleSpec, atomic_write_bytes, open_photo
+from soilgsd.adapters.models import KnnMedian, MedianCurve, ModelBuilder, RidgeLogitPca, ridge_knn_blend
 from soilgsd.adapters.submission import check_submission, write_submission
 from soilgsd.adapters.texture import TextureFeatures
 from soilgsd.application.ports import CurveModel, Dataset, FeatureExtractor, PhotoFeatures
-from soilgsd.application.predict import FitOptions, fit_model, predict_samples
-from soilgsd.application.validation import SCHEMES, compare, cross_validate
+from soilgsd.application.predict import Aggregate, FitOptions, Unit, fit_model, predict_samples
+from soilgsd.application.validation import Comparison, Scheme, Scored, adoption, compare, cross_validate
+from soilgsd.domain.errors import ConfigurationError, DataError, SoilGsdError
 from soilgsd.domain.samples import site_groups
 
 FEATURES: dict[str, Callable[[], FeatureExtractor]] = {
     "texture": TextureFeatures,
     "texture-colour": lambda: TextureFeatures(with_colour=True),
-    "texture-q75": lambda: TextureFeatures(spec=ScaleSpec(degrade_quality=75)),
+    "texture-q75": lambda: TextureFeatures(scaler=PhotoScaler(ScaleSpec(degrade_quality=75))),
 }
-"""Named feature extractors; add new ones here."""
+"""Named feature extractors; ``--features a b`` concatenates them column-wise."""
 
-MODELS: dict[str, Callable[..., CurveModel]] = {
+MODELS: dict[str, ModelBuilder] = {
     "median": MedianCurve,
     "knn": KnnMedian,
     "ridge": RidgeLogitPca,
-    "ridge+knn": lambda **kw: Blend([RidgeLogitPca(**kw), KnnMedian()]),
+    "ridge+knn": ridge_knn_blend,
 }
-"""Named model constructors; keyword parameters come from ``--param name=value``."""
+"""Named model constructors; keyword hyper-parameters come from ``--param name=value``."""
 
 RUNS = Path("runs")
+"""Where ``evaluate --name`` stores run records."""
+
+ParamValue = int | float | str
 
 
-def _params(pairs: list[str]) -> dict[str, float | int]:
-    out: dict[str, float | int] = {}
+def parse_params(pairs: Sequence[str]) -> dict[str, ParamValue]:
+    """``["alpha=30", "k=5"]`` -> ``{"alpha": 30, "k": 5}``; values become int, float or stay text.
+
+    Raises:
+        ConfigurationError: an item without ``=`` or with an empty name.
+    """
+    out: dict[str, ParamValue] = {}
     for pair in pairs:
-        key, value = pair.split("=", 1)
-        out[key] = int(value) if value.lstrip("-").isdigit() else float(value)
+        key, sep, text = pair.partition("=")
+        if not sep or not key.strip():
+            raise ConfigurationError(f"--param expects name=value, got {pair!r}")
+        value: ParamValue
+        try:
+            value = int(text)
+        except ValueError:
+            try:
+                value = float(text)
+            except ValueError:
+                value = text
+        out[key.strip()] = value
     return out
 
 
-def _git_sha() -> str:
+def build_model(name: str, params: dict[str, ParamValue]) -> CurveModel:
+    """Instantiate a registered model.
+
+    Raises:
+        ConfigurationError: unknown model or unknown hyper-parameter.
+    """
+    try:
+        builder = MODELS[name]
+    except KeyError:
+        raise ConfigurationError(f"unknown model {name!r}; choose from {sorted(MODELS)}") from None
+    try:
+        return builder(**params)
+    except TypeError as exc:
+        raise ConfigurationError(f"model {name!r}: {exc}") from None
+
+
+def git_sha() -> str:
+    """Short HEAD sha, with ``+dirty`` when the package has uncommitted changes; ``unknown`` outside git."""
     try:
         sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True)
-        dirty = subprocess.run(["git", "status", "--porcelain", "soilgsd"], capture_output=True, text=True).stdout
-        return sha.stdout.strip() + ("+dirty" if dirty.strip() else "")
+        dirty = subprocess.run(["git", "status", "--porcelain", "soilgsd"], capture_output=True, text=True, check=True)
     except (subprocess.CalledProcessError, FileNotFoundError):
         return "unknown"
+    return sha.stdout.strip() + ("+dirty" if dirty.stdout.strip() else "")
 
 
-def _features(dataset: Dataset, names: list[str], workers: int) -> PhotoFeatures:
+def load_features(dataset: Dataset, names: Sequence[str], workers: int) -> PhotoFeatures:
     """Per-photo features of every photo; several extractors are concatenated column-wise."""
-    tables = [photo_features(FEATURES[n](), dataset.photos, workers=workers) for n in names]
-    return PhotoFeatures(tables[0].photos, np.hstack([t.values for t in tables]))
+    tables = [FeatureCache(FEATURES[n](), workers=workers).features(dataset.photos) for n in names]
+    combined = tables[0]
+    for table in tables[1:]:
+        combined = combined.hstack(table)
+    return combined
 
 
-def cmd_inventory(args: argparse.Namespace) -> None:
+def load_run(path: str | Path) -> dict[str, Scored]:
+    """Schemes of a saved run.
+
+    Raises:
+        DataError: missing or malformed file.
+    """
+    try:
+        record = json.loads(Path(path).read_text())
+        return {scheme: Scored.from_json(data) for scheme, data in record["schemes"].items()}
+    except (OSError, json.JSONDecodeError, KeyError, AttributeError) as exc:
+        raise DataError(f"cannot read run {path}: {exc!r}") from None
+
+
+def _options(args: argparse.Namespace) -> FitOptions:
+    return FitOptions(unit=Unit(args.unit), aggregate=Aggregate(args.aggregate))
+
+
+def cmd_inventory(args: argparse.Namespace) -> int:
     """Photos per camera and split, with stored size and effective pixels per millimetre."""
     dataset = KaggleFiles().load()
-    seen: Counter = Counter()
+    seen: Counter[tuple[str, str, int, int, float]] = Counter()
     for photo in dataset.photos:
-        image = open_photo(photo.path)
+        width, height = open_photo(photo.path).size
         split = "train" if photo.sample_id in dataset.train_ids else "test"
-        ppm = photo.camera.effective_ppm(*image.size)
-        seen[(split, photo.camera.name, max(image.size), min(image.size), round(ppm, 2))] += 1
+        seen[(split, photo.camera.name, max(width, height), min(width, height),
+              round(photo.camera.effective_ppm(width, height), 2))] += 1  # fmt: skip
     print("split  camera                    long  short  eff_ppm  photos")
-    for (split, cam, long_side, short_side, ppm), n in sorted(seen.items()):
-        print(f"{split:6} {cam:25} {long_side:5} {short_side:6} {ppm:8.2f} {n:7}")
+    for (split, camera, long_side, short_side, ppm), n in sorted(seen.items()):
+        print(f"{split:6} {camera:25} {long_side:5} {short_side:6} {ppm:8.2f} {n:7}")
     print(f"train samples {len(dataset.train_ids)}, test samples {len(dataset.test_ids)}, photos {len(dataset.photos)}")
-    groups = site_groups(list(dataset.train_ids))
-    print("site groups:", {g: [s for s in dataset.train_ids if groups[s] == g] for g in sorted(set(groups.values()))})
+    groups = site_groups(dataset.train_ids)
+    for group in sorted(set(groups.values())):
+        print(f"  site group {group:2}: {' '.join(s for s in dataset.train_ids if groups[s] == group)}")
+    return 0
 
 
-def cmd_features(args: argparse.Namespace) -> None:
+def cmd_features(args: argparse.Namespace) -> int:
     """Fill the feature cache."""
-    dataset = KaggleFiles().load()
-    table = _features(dataset, args.features, args.workers)
-    print(f"{args.features}: {table.values.shape[0]} photos x {table.values.shape[1]} features")
+    table = load_features(KaggleFiles().load(), args.features, args.workers)
+    print(f"{' + '.join(args.features)}: {len(table.photos)} photos x {table.width} features")
+    return 0
 
 
-def cmd_evaluate(args: argparse.Namespace) -> None:
+def cmd_evaluate(args: argparse.Namespace) -> int:
     """Cross-validate one configuration under each scheme; ``--name`` saves ``runs/<name>.json``."""
     dataset = KaggleFiles().load()
-    table = _features(dataset, args.features, args.workers)
-    params = _params(args.param)
-    options = FitOptions(unit=args.unit, aggregate=args.aggregate)
-    run = {
+    table = load_features(dataset, args.features, args.workers)
+    params = parse_params(args.param)
+    build_model(args.model, params)  # fail fast on bad parameters
+    options = _options(args)
+    record: dict[str, Any] = {
         "name": args.name, "features": args.features, "model": args.model, "params": params,
-        "unit": args.unit, "aggregate": args.aggregate, "sha": _git_sha(),
-        "created": datetime.now(UTC).isoformat(timespec="seconds"), "schemes": {},
+        "unit": str(options.unit), "aggregate": str(options.aggregate), "sha": git_sha(),
+        "version": __version__, "created": datetime.now(UTC).isoformat(timespec="seconds"), "schemes": {},
     }  # fmt: skip
-    for scheme in args.schemes:
-        scored = cross_validate(dataset, table, lambda: MODELS[args.model](**params), scheme, options)
-        run["schemes"][scheme] = scored.to_json()
-        worst = sorted(zip(scored.scores, scored.units, strict=True), reverse=True)[:3]
-        worst_text = [(u[0], round(s, 1)) for s, u in worst]
-        print(f"{scheme:7} EMD {scored.mean:7.3f}  (n={len(scored.scores)}; worst {worst_text})")
+    for scheme in map(Scheme, args.schemes):
+        scored = cross_validate(dataset, table, lambda: build_model(args.model, params), scheme, options)
+        record["schemes"][str(scheme)] = scored.to_json()
+        worst = ", ".join(f"{u.sample_id} {u.emd:.1f}" for u in scored.worst())
+        print(f"{scheme:7} EMD {scored.mean:7.3f}  (n={len(scored.units)}; worst: {worst})")
     if args.name:
-        RUNS.mkdir(exist_ok=True)
-        (RUNS / f"{args.name}.json").write_text(json.dumps(run, indent=1))
+        atomic_write_bytes(RUNS / f"{args.name}.json", json.dumps(record, indent=1).encode())
+    return 0
 
 
-def cmd_compare(args: argparse.Namespace) -> None:
-    """Paired site-group bootstrap of a baseline run against a candidate, per scheme."""
-    a, b = (json.loads(Path(p).read_text()) for p in (args.baseline, args.candidate))
-    dataset = KaggleFiles().load()
-    groups = site_groups(list(dataset.train_ids))
-    for scheme in SCHEMES:
-        if scheme in a["schemes"] and scheme in b["schemes"]:
-            c = compare(a["schemes"][scheme], b["schemes"][scheme], groups)
-            print(
-                f"{scheme:7} {c.mean_a:7.3f} -> {c.mean_b:7.3f}  gain {c.gain:+.3f}"
-                f"  95% CI [{c.ci_low:+.3f}, {c.ci_high:+.3f}]"
-                f"  groups better {c.groups_better}/{c.groups_total}  adopt={c.adopt}"
-            )
+def _print_comparison(scheme: str, c: Comparison) -> None:
+    print(
+        f"{scheme:7} {c.mean_a:7.3f} -> {c.mean_b:7.3f}  gain {c.gain:+.3f}  95% CI [{c.ci_low:+.3f}, {c.ci_high:+.3f}]"
+        f"  groups better {c.groups_better}/{c.groups_total}"
+    )
 
 
-def cmd_predict(args: argparse.Namespace) -> None:
+def cmd_compare(args: argparse.Namespace) -> int:
+    """Paired site-group bootstrap of a baseline run against a candidate, per scheme, and the adoption decision."""
+    a, b = load_run(args.baseline), load_run(args.candidate)
+    groups = site_groups(KaggleFiles().load().train_ids)
+    results: dict[str, Comparison] = {}
+    for scheme in Scheme:
+        if scheme in a and scheme in b:
+            results[scheme] = compare(a[scheme], b[scheme], groups)
+            _print_comparison(scheme, results[scheme])
+    if Scheme.SITE in results:
+        decision = adoption(results[Scheme.SITE], results.get(Scheme.CAMERA))
+        print(f"adopt: {'yes' if decision else 'no'} (site CI above 0 and camera gain >= 0)")
+    else:
+        print("adopt: undecided (both runs need the site scheme)")
+    return 0
+
+
+def cmd_predict(args: argparse.Namespace) -> int:
     """Fit on every training soil and write a checked submission for the test soils."""
     dataset = KaggleFiles().load()
-    table = _features(dataset, args.features, args.workers)
-    options = FitOptions(unit=args.unit, aggregate=args.aggregate)
-    model = fit_model(
-        MODELS[args.model](**_params(args.param)), table, dataset.train_ids, dataset.train_curves, options
-    )
+    table = load_features(dataset, args.features, args.workers)
+    options = _options(args)
+    model = build_model(args.model, parse_params(args.param))
+    fit_model(model, table, dataset.train_ids, dataset.train_curves, options)
     preds = predict_samples(model, table, dataset.test_ids, options)
+    missing = [s for s in dataset.test_ids if s not in preds]
+    if missing:
+        raise DataError(f"no prediction for {missing}")
     curves = np.asarray([preds[s] for s in dataset.test_ids])
     write_submission(args.out, dataset.test_ids, curves)
     problems = check_submission(args.out, dataset.test_ids)
-    print(f"wrote {args.out} ({len(curves)} rows); check: {problems if problems else 'OK'}")
+    print(f"wrote {args.out} ({len(curves)} rows); check: {'; '.join(problems) if problems else 'OK'}")
     for sid, curve in zip(dataset.test_ids, curves, strict=True):
         print(f"  {sid:28} " + " ".join(f"{v:6.1f}" for v in curve))
+    return 1 if problems else 0
 
 
-def cmd_check(args: argparse.Namespace) -> None:
-    """Validate a submission file against Kaggle's rejection rules."""
+def cmd_check(args: argparse.Namespace) -> int:
+    """Validate a submission file against Kaggle's rejection rules; exit 1 when it would be rejected."""
     problems = check_submission(Path(args.path), KaggleFiles().load().test_ids)
-    print("OK" if not problems else "\n".join(problems))
-    sys.exit(1 if problems else 0)
+    print("\n".join(problems) if problems else "OK")
+    return 1 if problems else 0
 
 
-def _model_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--features", nargs="+", default=["texture"], choices=sorted(FEATURES))
-    p.add_argument("--model", default="ridge", choices=sorted(MODELS))
-    p.add_argument("--param", action="append", default=[], help="model keyword, e.g. alpha=30 (repeatable)")
-    p.add_argument("--unit", default="sample", choices=["sample", "photo"])
-    p.add_argument("--aggregate", default="median", choices=["median", "mean"])
-    p.add_argument("--workers", type=int, default=4)
+def _add_model_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--features", nargs="+", default=["texture"], choices=sorted(FEATURES))
+    parser.add_argument("--model", default="ridge", choices=sorted(MODELS))
+    parser.add_argument("--param", action="append", default=[], help="model keyword, e.g. alpha=30 (repeatable)")
+    parser.add_argument("--unit", default=Unit.SAMPLE.value, choices=[u.value for u in Unit])
+    parser.add_argument("--aggregate", default=Aggregate.MEDIAN.value, choices=[a.value for a in Aggregate])
+    parser.add_argument("--workers", type=int, default=4, help="feature worker processes (keep <= 4)")
 
 
-def main(argv: list[str] | None = None) -> None:
-    """Entry point for ``python -m soilgsd``."""
-    parser = argparse.ArgumentParser(prog="soilgsd", description=__doc__)
+def build_parser() -> argparse.ArgumentParser:
+    """The argument parser with every sub-command."""
+    parser = argparse.ArgumentParser(prog="soilgsd", description=(__doc__ or "").split("\n", 1)[0])
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("inventory", help=cmd_inventory.__doc__).set_defaults(func=cmd_inventory)
     p = sub.add_parser("features", help=cmd_features.__doc__)
@@ -172,20 +247,30 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--workers", type=int, default=4)
     p.set_defaults(func=cmd_features)
     p = sub.add_parser("evaluate", help=cmd_evaluate.__doc__)
-    _model_args(p)
-    p.add_argument("--schemes", nargs="+", default=list(SCHEMES), choices=SCHEMES)
-    p.add_argument("--name", default="")
+    _add_model_options(p)
+    p.add_argument("--schemes", nargs="+", default=[s.value for s in Scheme], choices=[s.value for s in Scheme])
+    p.add_argument("--name", default="", help="save the run as runs/<name>.json")
     p.set_defaults(func=cmd_evaluate)
     p = sub.add_parser("compare", help=cmd_compare.__doc__)
     p.add_argument("baseline")
     p.add_argument("candidate")
     p.set_defaults(func=cmd_compare)
     p = sub.add_parser("predict", help=cmd_predict.__doc__)
-    _model_args(p)
+    _add_model_options(p)
     p.add_argument("--out", type=Path, default=Path("submissions/submission.csv"))
     p.set_defaults(func=cmd_predict)
     p = sub.add_parser("check-submission", help=cmd_check.__doc__)
     p.add_argument("path")
     p.set_defaults(func=cmd_check)
-    args = parser.parse_args(argv)
-    args.func(args)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Entry point for ``python -m soilgsd``; exits with the command's status."""
+    args = build_parser().parse_args(argv)
+    try:
+        status = args.func(args)
+    except SoilGsdError as exc:
+        print(f"soilgsd {args.command}: {type(exc).__name__}: {exc}", file=sys.stderr)
+        status = 2
+    sys.exit(status)

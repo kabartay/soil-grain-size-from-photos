@@ -1,61 +1,96 @@
-"""Fit a curve model on training photos and predict samples: the one path used by CV and by submissions."""
+"""Fit a curve model on training photos and predict samples: the one path shared by cross-validation and submissions.
+
+Two training units are supported (:class:`Unit`): one row per sample (the mean of its photos' feature vectors) or
+one row per photo (labelled with its sample's curve, predictions aggregated per sample by :class:`Aggregate`).
+"""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 
 import numpy as np
 
-from soilgsd.application.ports import CurveModel, PhotoFeatures
+from soilgsd.application.ports import CurveModel, FloatArray, PhotoFeatures
+from soilgsd.domain.errors import ConfigurationError, DataError
 from soilgsd.domain.grid import repair
 from soilgsd.domain.metric import pointwise_median
 
 
+class Unit(StrEnum):
+    """What one training row is."""
+
+    SAMPLE = "sample"
+    PHOTO = "photo"
+
+
+class Aggregate(StrEnum):
+    """How per-photo predictions become one sample prediction (``Unit.PHOTO`` only)."""
+
+    MEDIAN = "median"
+    MEAN = "mean"
+
+    def reduce(self, curves: FloatArray) -> FloatArray:
+        """Combine (n_photos, 11) repaired curves into one curve; both reductions keep curves valid."""
+        return pointwise_median(curves) if self is Aggregate.MEDIAN else curves.mean(axis=0)
+
+
 @dataclass(frozen=True)
 class FitOptions:
-    """How photos become training rows and how photo predictions become a sample prediction.
+    """How photos become training rows and how photo predictions become a sample prediction."""
 
-    Attributes:
-        unit: ``"photo"`` trains one row per photo (labelled with its sample's curve);
-            ``"sample"`` trains one row per sample on the mean photo feature vector.
-        aggregate: ``"median"`` or ``"mean"`` of per-photo predictions (``unit="photo"`` only).
-    """
+    unit: Unit = Unit.SAMPLE
+    aggregate: Aggregate = Aggregate.MEDIAN
 
-    unit: str = "sample"
-    aggregate: str = "median"
+    def __post_init__(self) -> None:
+        try:
+            object.__setattr__(self, "unit", Unit(self.unit))
+            object.__setattr__(self, "aggregate", Aggregate(self.aggregate))
+        except ValueError as exc:
+            raise ConfigurationError(str(exc)) from None
 
 
-def _sample_rows(features: PhotoFeatures, sample_ids: Sequence[str], cameras: Sequence[str] | None):
-    """Mean feature vector per sample, over its photos (restricted to ``cameras`` if given)."""
-    out, kept = [], []
+def sample_means(
+    features: PhotoFeatures, sample_ids: Sequence[str], cameras: Sequence[str] | None = None
+) -> tuple[FloatArray, list[str]]:
+    """Mean feature vector per sample over its photos (only ``cameras``, if given); photo-less samples are dropped."""
+    rows: list[FloatArray] = []
+    kept: list[str] = []
     for sid in sample_ids:
-        rows = features.rows([sid], cameras)
-        if len(rows):
-            out.append(features.values[rows].mean(axis=0))
+        index = features.rows([sid], cameras)
+        if len(index):
+            rows.append(features.values[index].mean(axis=0))
             kept.append(sid)
-    return np.asarray(out), kept
+    return np.asarray(rows, dtype=np.float64).reshape(len(kept), features.width), kept
 
 
 def fit_model(
     model: CurveModel,
     features: PhotoFeatures,
     sample_ids: Sequence[str],
-    curves: np.ndarray,
+    curves: FloatArray,
     options: FitOptions,
     cameras: Sequence[str] | None = None,
 ) -> CurveModel:
-    """Fit ``model`` on the photos of ``sample_ids`` (labels ``curves``, row-aligned with the ids)."""
-    label = {sid: curves[i] for i, sid in enumerate(sample_ids)}
-    if options.unit == "sample":
-        x, kept = _sample_rows(features, sample_ids, cameras)
-        y = np.asarray([label[s] for s in kept])
-    elif options.unit == "photo":
-        rows = features.rows(sample_ids, cameras)
-        x = features.values[rows]
-        y = np.asarray([label[features.photos[r].sample_id] for r in rows])
+    """Fit ``model`` on the photos of ``sample_ids`` whose labels are ``curves`` (row-aligned with the ids).
+
+    Raises:
+        ConfigurationError: ``curves`` is not row-aligned with ``sample_ids``.
+        DataError: no training photo is left after the camera filter.
+    """
+    if len(curves) != len(sample_ids):
+        raise ConfigurationError(f"{len(curves)} curves for {len(sample_ids)} sample ids")
+    label = dict(zip(sample_ids, curves, strict=True))
+    if options.unit is Unit.SAMPLE:
+        x, kept = sample_means(features, sample_ids, cameras)
+        y = np.asarray([label[s] for s in kept], dtype=np.float64)
     else:
-        raise ValueError(f"unknown unit {options.unit!r}")
+        index = features.rows(sample_ids, cameras)
+        x = features.values[index]
+        y = np.asarray([label[features.photos[i].sample_id] for i in index], dtype=np.float64)
+    if not len(x):
+        raise DataError(f"no training photos for {len(sample_ids)} samples with cameras {cameras}")
     return model.fit(x, y)
 
 
@@ -65,17 +100,16 @@ def predict_samples(
     sample_ids: Sequence[str],
     options: FitOptions,
     cameras: Sequence[str] | None = None,
-) -> dict[str, np.ndarray]:
-    """Repaired curve per sample id that has at least one usable photo."""
-    out: dict[str, np.ndarray] = {}
+) -> dict[str, FloatArray]:
+    """Repaired curve per sample id that has at least one photo (taken by ``cameras``, if given)."""
+    out: dict[str, FloatArray] = {}
     for sid in sample_ids:
-        rows = features.rows([sid], cameras)
-        if not len(rows):
+        index = features.rows([sid], cameras)
+        if not len(index):
             continue
-        if options.unit == "sample":
-            raw = model.predict(features.values[rows].mean(axis=0, keepdims=True))[0]
+        if options.unit is Unit.SAMPLE:
+            raw = model.predict(features.values[index].mean(axis=0, keepdims=True))[0]
         else:
-            per_photo = repair(model.predict(features.values[rows]))
-            raw = pointwise_median(per_photo) if options.aggregate == "median" else per_photo.mean(axis=0)
+            raw = options.aggregate.reduce(repair(model.predict(features.values[index])))
         out[sid] = repair(raw)
     return out

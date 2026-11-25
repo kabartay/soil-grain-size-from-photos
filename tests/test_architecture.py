@@ -1,4 +1,4 @@
-"""Dependency rule: each layer imports only itself and layers inside it."""
+"""Dependency rule: each layer imports only itself and layers inside it; inner layers use only stdlib and numpy."""
 
 import ast
 from pathlib import Path
@@ -15,7 +15,7 @@ ALLOWED = {
 # Third-party packages the inner layers may use; anything else there is a leak (PIL, scipy, sklearn, ...).
 INNER_THIRD_PARTY = {"numpy"}
 STDLIB = {
-    "__future__", "abc", "argparse", "ast", "collections", "csv", "dataclasses", "functools", "hashlib",
+    "__future__", "abc", "argparse", "ast", "collections", "csv", "dataclasses", "enum", "functools", "hashlib",
     "itertools", "json", "math", "os", "pathlib", "random", "re", "statistics", "sys", "typing", "warnings",
 }  # fmt: skip
 
@@ -35,7 +35,9 @@ def test_layer_imports(layer):
     for path in (ROOT / layer).rglob("*.py"):
         for name in _imports(path):
             parts = name.split(".")
-            if parts[0] == "soilgsd":
-                assert len(parts) > 1 and parts[1] in ALLOWED[layer], f"{path} imports {name}"
+            if parts == ["soilgsd"]:
+                assert layer == "interfaces", f"{path} imports the package root"  # only for __version__
+            elif parts[0] == "soilgsd":
+                assert parts[1] in ALLOWED[layer], f"{path} imports {name}"
             elif layer in {"domain", "application"}:
                 assert parts[0] in STDLIB | INNER_THIRD_PARTY, f"{path} imports {name}"

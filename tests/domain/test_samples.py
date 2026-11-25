@@ -2,6 +2,7 @@
 
 import pytest
 
+from soilgsd.domain.errors import ConfigurationError, DataError
 from soilgsd.domain.samples import Camera, match_camera, match_sample, normalise_key, site_groups
 
 CAMERAS = [
@@ -52,3 +53,19 @@ def test_site_groups():
     assert groups["H366"] == groups["H374"]
     assert groups["H617"] != groups["H637"]  # gap 20 > 12
     assert len(set(groups.values())) == 8
+
+
+def test_unmatched_names_raise():
+    with pytest.raises(DataError):
+        match_camera("Nokia_3310_H001_01.jpg", CAMERAS)
+    with pytest.raises(DataError):
+        match_sample("Samsung_A52_H999_01.jpg", CAMERAS[4], ["F827"])
+    with pytest.raises(DataError):
+        Camera("X", 0, 10, 1.0)
+    with pytest.raises(ConfigurationError):
+        site_groups(["H1", "H1"])
+
+
+def test_site_groups_put_odd_ids_last():
+    groups = site_groups(["H100", "odd-id", "H105"])
+    assert groups["H100"] == groups["H105"] == 0 and groups["odd-id"] == 1

@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from soilgsd.domain.errors import ConfigurationError
 from soilgsd.domain.grid import COLUMNS, LOG_WIDTHS, from_fractions, is_valid, repair, to_fractions
 from soilgsd.domain.metric import emd, mean_emd, pointwise_median
 
@@ -60,3 +61,17 @@ def test_pointwise_median_is_monotone_and_weighted():
     med = pointwise_median(curves)
     assert is_valid(med)
     assert np.allclose(pointwise_median(curves, np.array([10.0, 1.0, 1.0])), F827)
+
+
+def test_shape_and_weight_errors():
+    with pytest.raises(ConfigurationError):
+        repair(np.zeros(10))
+    with pytest.raises(ConfigurationError):
+        emd(np.zeros(11), np.zeros((1, 11)))
+    with pytest.raises(ConfigurationError):
+        pointwise_median(np.array([F827]), np.array([0.0]))
+
+
+def test_repair_handles_non_finite():
+    raw = np.r_[np.nan, np.linspace(10, 90, 9), np.inf]
+    assert is_valid(repair(raw))

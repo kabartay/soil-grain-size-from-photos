@@ -1,121 +1,164 @@
 """Hand-made texture features measured in physical units (millimetres), so they mean the same on every camera.
 
-All scales are given in millimetres and converted with the common pixels-per-millimetre of
-:class:`~soilgsd.adapters.images.ScaleSpec`. Grey levels are standardised per photo (zero mean, unit
-standard deviation) before any measurement, so exposure and white balance do not enter; colour is opt-in
-because it transfers badly between phones (public notebook evidence, docs/DESIGN.md).
+Scales are given in millimetres and converted with the common pixels per millimetre of the
+:class:`~soilgsd.adapters.images.PhotoScaler`. Grey levels are standardised per photo (zero mean, unit standard
+deviation) before any measurement, so exposure and white balance do not enter. Colour is opt-in because it transfers
+badly between phones (public-notebook evidence, docs/DESIGN.md).
+
+Feature groups, in vector order:
+
+==================  ======================================================================  ======
+group               meaning                                                                 length
+==================  ======================================================================  ======
+DoG bands           log std of each difference-of-Gaussians band between consecutive scales  n_s
+local std           log mean local standard deviation per window                            n_w
+gradients           log scale-normalised mean gradient magnitude, scales 2..n_s              n_s - 1
+spectrum            log share of Hann-windowed power per radial band (cycles/mm)             n_b - 1
+grey shape          skewness, log kurtosis, dark tail, bright tail                           4
+colour (optional)   chromaticity mean and spread                                            4
+==================  ======================================================================  ======
 """
 
 from __future__ import annotations
 
 import itertools
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
+from numpy.typing import NDArray
 from scipy import ndimage
 
-from soilgsd.adapters.images import ScaleSpec, scaled_photo
+from soilgsd.adapters.images import PhotoScaler, RgbArray
+from soilgsd.application.ports import FloatArray
+from soilgsd.domain.errors import ConfigurationError
 from soilgsd.domain.samples import Photo
 
 _EPS = 1e-6
+_LUMA = np.array([0.299, 0.587, 0.114], dtype=np.float32)
+
+GreyArray = NDArray[np.float32]
+"""Standardised grey image."""
 
 
-def _grey(rgb: np.ndarray) -> np.ndarray:
+def standardised_grey(rgb: RgbArray) -> GreyArray:
     """Rec. 601 luma, standardised to zero mean and unit variance."""
-    grey = rgb.astype(np.float32) @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
-    return (grey - grey.mean()) / (grey.std() + _EPS)
+    grey: GreyArray = rgb.astype(np.float32) @ _LUMA
+    out: GreyArray = (grey - grey.mean()) / (grey.std() + _EPS)
+    return out
 
 
-def dog_energies(grey: np.ndarray, sigmas_px: list[float]) -> np.ndarray:
-    """Log standard deviation of each difference-of-Gaussians band between consecutive scales."""
-    blurred = [grey] + [ndimage.gaussian_filter(grey, s) for s in sigmas_px]
-    return np.log(np.array([np.std(a - b) for a, b in itertools.pairwise(blurred)]) + _EPS)
+def dog_energies(grey: GreyArray, sigmas_px: Sequence[float]) -> FloatArray:
+    """Log standard deviation of each difference-of-Gaussians band between consecutive scales (first: the image)."""
+    blurred = [grey, *(ndimage.gaussian_filter(grey, s) for s in sigmas_px)]
+    return np.log(np.array([np.std(a - b) for a, b in itertools.pairwise(blurred)], dtype=np.float64) + _EPS)
 
 
-def local_std(grey: np.ndarray, windows_px: list[int]) -> np.ndarray:
-    """Log of the mean local standard deviation in square windows."""
+def local_std(grey: GreyArray, windows_px: Sequence[int]) -> FloatArray:
+    """Log of the mean local standard deviation in square windows (at least 2 px)."""
     out = []
-    for w in windows_px:
-        w = max(2, int(w))
-        mean = ndimage.uniform_filter(grey, w)
-        sq = ndimage.uniform_filter(grey * grey, w)
-        out.append(np.mean(np.sqrt(np.clip(sq - mean * mean, 0, None))))
-    return np.log(np.array(out) + _EPS)
+    for size in windows_px:
+        size = max(2, int(size))
+        mean = ndimage.uniform_filter(grey, size)
+        mean_sq = ndimage.uniform_filter(grey * grey, size)
+        out.append(np.mean(np.sqrt(np.clip(mean_sq - mean * mean, 0, None))))
+    return np.log(np.array(out, dtype=np.float64) + _EPS)
 
 
-def gradient_energy(grey: np.ndarray, sigmas_px: list[float]) -> np.ndarray:
+def gradient_energy(grey: GreyArray, sigmas_px: Sequence[float]) -> FloatArray:
     """Log mean Gaussian gradient magnitude at each scale, multiplied by the scale (scale-normalised)."""
-    return np.log(np.array([s * ndimage.gaussian_gradient_magnitude(grey, s).mean() for s in sigmas_px]) + _EPS)
+    return np.log(
+        np.array([s * ndimage.gaussian_gradient_magnitude(grey, s).mean() for s in sigmas_px], dtype=np.float64) + _EPS
+    )
 
 
-def spectrum_bands(grey: np.ndarray, ppm: float, edges_cpmm: list[float]) -> np.ndarray:
-    """Log fraction of spectral power (Hann-windowed) in radial bands given in cycles per millimetre."""
+def spectrum_bands(grey: GreyArray, ppm: float, edges_cpmm: Sequence[float]) -> FloatArray:
+    """Log share of spectral power (Hann-windowed) in radial bands whose edges are given in cycles per millimetre."""
     h, w = grey.shape
     window = np.outer(np.hanning(h), np.hanning(w)).astype(np.float32)
     power = np.abs(np.fft.rfft2(grey * window)) ** 2
-    fy = np.fft.fftfreq(h)[:, None] * ppm
-    fx = np.fft.rfftfreq(w)[None, :] * ppm
-    radius = np.sqrt(fx * fx + fy * fy)
+    radius = np.hypot(np.fft.rfftfreq(w)[None, :] * ppm, np.fft.fftfreq(h)[:, None] * ppm)
     total = power[radius > 0].sum() + _EPS
-    return np.log(
-        np.array([power[(radius >= lo) & (radius < hi)].sum() / total for lo, hi in itertools.pairwise(edges_cpmm)])
-        + _EPS
-    )  # fmt: skip
+    shares = [power[(radius >= lo) & (radius < hi)].sum() / total for lo, hi in itertools.pairwise(edges_cpmm)]
+    return np.log(np.array(shares, dtype=np.float64) + _EPS)
 
 
-def grey_shape(grey: np.ndarray) -> np.ndarray:
-    """Skewness, kurtosis and the dark/bright tails of the standardised grey histogram (shadows, highlights)."""
+def grey_shape(grey: GreyArray) -> FloatArray:
+    """Skewness, log kurtosis and the dark/bright tails (beyond 1.5 sd) of the standardised grey histogram."""
     flat = grey.ravel()
-    return np.array([
-        np.mean(flat**3), np.log(np.mean(flat**4)), np.mean(flat < -1.5), np.mean(flat > 1.5),
-    ])  # fmt: skip
+    return np.array(
+        [np.mean(flat**3), np.log(np.mean(flat**4)), np.mean(flat < -1.5), np.mean(flat > 1.5)], dtype=np.float64
+    )
 
 
-def colour(rgb: np.ndarray) -> np.ndarray:
-    """Chromaticity means and spread (r/(r+g+b), g/(r+g+b)); camera-sensitive."""
+def chromaticity(rgb: RgbArray) -> FloatArray:
+    """Mean and spread of r/(r+g+b) and g/(r+g+b); camera-sensitive."""
     x = rgb.reshape(-1, 3).astype(np.float32) + 1.0
     chroma = x[:, :2] / x.sum(axis=1, keepdims=True)
-    return np.concatenate([chroma.mean(axis=0), chroma.std(axis=0)])
+    return np.concatenate([chroma.mean(axis=0), chroma.std(axis=0)]).astype(np.float64)
 
 
 @dataclass(frozen=True)
 class TextureFeatures:
-    """:class:`~soilgsd.application.ports.FeatureExtractor` of multi-scale texture statistics.
+    """:class:`~soilgsd.application.ports.FeatureExtractor` of multi-scale texture statistics in millimetres.
 
     Attributes:
-        spec: common scale and crop.
-        scales_mm: Gaussian scales for DoG bands and gradients.
+        scaler: common scale, crop and cache of the input photos.
+        scales_mm: Gaussian scales for DoG bands and gradients (increasing).
         windows_mm: local-std window sizes.
-        spectrum_cpmm: radial band edges, cycles per millimetre (upper edge at most ppm / 2).
+        spectrum_cpmm: radial band edges in cycles per millimetre (increasing, at most the Nyquist ppm / 2).
         with_colour: append chromaticity features.
+
+    Raises:
+        ConfigurationError: empty or non-increasing scales or band edges, or edges above the Nyquist frequency.
     """
 
-    spec: ScaleSpec = field(default_factory=ScaleSpec)
+    scaler: PhotoScaler = field(default_factory=PhotoScaler)
     scales_mm: tuple[float, ...] = (0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0)
     windows_mm: tuple[float, ...] = (1.0, 2.0, 4.0, 8.0, 16.0, 32.0)
     spectrum_cpmm: tuple[float, ...] = (0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.25)
     with_colour: bool = False
 
+    def __post_init__(self) -> None:
+        for label, values in (("scales_mm", self.scales_mm), ("spectrum_cpmm", self.spectrum_cpmm)):
+            if len(values) < 2 or any(b <= a for a, b in itertools.pairwise(values)) or values[0] <= 0:
+                raise ConfigurationError(f"{label} must be at least two increasing positive values, got {values}")
+        if not self.windows_mm or min(self.windows_mm) <= 0:
+            raise ConfigurationError(f"windows_mm must be positive, got {self.windows_mm}")
+        nyquist = self.scaler.spec.target_ppm / 2
+        if self.spectrum_cpmm[-1] > nyquist + 1e-9:
+            raise ConfigurationError(f"spectrum edge {self.spectrum_cpmm[-1]} above Nyquist {nyquist} cycles/mm")
+
     @property
     def name(self) -> str:
-        """Cache key."""
+        """Cache key covering every parameter."""
+
+        def join(values: Sequence[float]) -> str:
+            return "-".join(f"{v:g}" for v in values)
+
         return (
-            f"texture_{self.spec.tag}_s{'-'.join(f'{s:g}' for s in self.scales_mm)}"
-            f"_w{'-'.join(f'{s:g}' for s in self.windows_mm)}_c{int(self.with_colour)}"
+            f"texture_{self.scaler.spec.tag}_s{join(self.scales_mm)}_w{join(self.windows_mm)}"
+            f"_f{join(self.spectrum_cpmm)}_c{int(self.with_colour)}"
         )
 
-    def extract(self, photo: Photo) -> np.ndarray:
-        """Feature vector of one photo."""
-        rgb = scaled_photo(photo, self.spec)
-        grey = _grey(rgb)
-        ppm = self.spec.target_ppm
+    @property
+    def width(self) -> int:
+        """Length of the feature vector."""
+        n_s, n_w, n_b = len(self.scales_mm), len(self.windows_mm), len(self.spectrum_cpmm)
+        return n_s + n_w + (n_s - 1) + (n_b - 1) + 4 + (4 if self.with_colour else 0)
+
+    def extract(self, photo: Photo) -> FloatArray:
+        """Feature vector of one photo (length :attr:`width`)."""
+        rgb = self.scaler.load(photo)
+        grey = standardised_grey(rgb)
+        ppm = self.scaler.spec.target_ppm
         parts = [
             dog_energies(grey, [s * ppm for s in self.scales_mm]),
             local_std(grey, [round(w * ppm) for w in self.windows_mm]),
             gradient_energy(grey, [s * ppm for s in self.scales_mm[1:]]),
-            spectrum_bands(grey, ppm, list(self.spectrum_cpmm)),
+            spectrum_bands(grey, ppm, self.spectrum_cpmm),
             grey_shape(grey),
         ]
         if self.with_colour:
-            parts.append(colour(rgb))
-        return np.concatenate(parts).astype(np.float64)
+            parts.append(chromaticity(rgb))
+        return np.concatenate(parts)
