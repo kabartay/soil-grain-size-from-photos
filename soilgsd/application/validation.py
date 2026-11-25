@@ -14,7 +14,7 @@ mean ``camera`` gain is not negative.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
@@ -203,6 +203,34 @@ def compare(a: Scored, b: Scored, group_of: Mapping[str, int], n_boot: int = 10_
         groups_better=int(np.sum(per_group > 0)),
         groups_total=len(labels),
     )
+
+
+def blend_scored(runs: Sequence[Scored], weights: Sequence[float], dataset: Dataset) -> Scored:
+    """Weighted mean of several runs' held-out curves on the units all of them scored, re-scored with the metric.
+
+    A mean of valid curves is a valid curve, and the metric is computed afresh, so the result is an honest held-out
+    score of the blend (its weights fixed in advance, not tuned on these units).
+
+    Raises:
+        ConfigurationError: no runs, mixed schemes, or weights that do not fit.
+        DataError: the runs share no unit.
+    """
+    if not runs:
+        raise ConfigurationError("nothing to blend")
+    if len({r.scheme for r in runs}) != 1:
+        raise ConfigurationError(f"cannot blend different schemes {sorted({r.scheme for r in runs})}")
+    w = np.asarray(weights, dtype=np.float64)
+    if w.shape != (len(runs),) or np.any(w < 0) or not w.sum() > 0:
+        raise ConfigurationError(f"weights {list(weights)} do not fit {len(runs)} runs")
+    tables = [{(u.sample_id, u.camera): u.pred for u in r.units} for r in runs]
+    keys = sorted(set.intersection(*(set(t) for t in tables)))
+    if not keys:
+        raise DataError("the runs share no scored unit")
+    out = Scored(runs[0].scheme)
+    for key in keys:
+        pred = np.tensordot(w / w.sum(), np.stack([t[key] for t in tables]), axes=1)
+        out.units.append(UnitScore(key[0], key[1], pred, float(emd(dataset.curve_of(key[0]), pred))))
+    return out
 
 
 def adoption(site: Comparison, camera: Comparison | None) -> bool:

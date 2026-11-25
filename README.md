@@ -74,8 +74,9 @@ Mean EMD, lower is better. Every run, including those that did not help, is in
 | :--- | :--- | ---: | ---: |
 | v1, 2026-11-24 | ridge + kNN blend | 40.98 | 51.68 |
 
-The public score is dominated by soils outside the training range (see Findings in DESIGN.md); public notebooks
-report the public order running close to the reverse of honest CV.
+Tried and not adopted (details in DESIGN.md): colour features, JPEG degradation of test photos, morphological
+granulometry (its signal does not transfer from training to test photos), and frozen DINOv2 embeddings, alone or
+blended. Public notebooks report the public leaderboard order running close to the reverse of honest CV.
 
 ## Quick start
 
@@ -108,9 +109,12 @@ Run as `.venv/bin/python -m soilgsd <command>`; `--help` lists each command's op
 | `evaluate [model options] [--schemes ...] [--name N]` | Cross-validate; `--name` saves `runs/N.json` |
 | `compare runs/A.json runs/B.json` | Paired site-group bootstrap per scheme, and the adoption decision |
 | `predict [model options] --out PATH` | Fit on every training soil; write and check a submission |
+| `blend-runs RUN ... [--weights W ...] [--name N]` | Average saved runs' held-out curves at fixed weights and score the blend |
+| `blend-submissions FILE ... [--weights W ...] --out PATH` | Average submission files into a new, checked submission |
 | `check-submission PATH` | Apply Kaggle's rejection rules; exit status 1 if the file would be rejected |
 
-Model options: `--features` (`texture`, `texture-colour`, `texture-q75`; several are concatenated), `--model`
+Model options: `--features` (`texture`, `texture-colour`, `texture-q75`, `granulometry`, `granulometry-coarse`,
+`dinov2`; several are concatenated), `--model`
 (`median`, `knn`, `ridge`, `ridge+knn`), `--param name=value` (repeatable), `--unit sample|photo`,
 `--aggregate median|mean`. Invalid input or options end with a one-line message and exit status 2.
 
@@ -144,7 +148,7 @@ Errors raised on purpose derive from `SoilGsdError` (`DataError`, `Configuration
 Caches and submission files are written atomically. Checks to run before every commit:
 
 ```bash
-.venv/bin/python -m pytest              # 50 tests
+.venv/bin/python -m pytest              # 55 tests
 .venv/bin/ruff check soilgsd tests
 .venv/bin/mypy                          # strict
 ```

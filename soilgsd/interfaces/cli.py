@@ -20,22 +20,39 @@ from typing import Any
 import numpy as np
 
 from soilgsd import __version__
+from soilgsd.adapters.deep import DeepFeatures
 from soilgsd.adapters.feature_cache import FeatureCache
-from soilgsd.adapters.files import KaggleFiles
+from soilgsd.adapters.files import KaggleFiles, read_curves
+from soilgsd.adapters.granulometry import GranulometryFeatures
 from soilgsd.adapters.images import PhotoScaler, ScaleSpec, atomic_write_bytes, open_photo
 from soilgsd.adapters.models import KnnMedian, MedianCurve, ModelBuilder, RidgeLogitPca, ridge_knn_blend
 from soilgsd.adapters.submission import check_submission, write_submission
 from soilgsd.adapters.texture import TextureFeatures
 from soilgsd.application.ports import CurveModel, Dataset, FeatureExtractor, PhotoFeatures
 from soilgsd.application.predict import Aggregate, FitOptions, Unit, fit_model, predict_samples
-from soilgsd.application.validation import Comparison, Scheme, Scored, adoption, compare, cross_validate
+from soilgsd.application.validation import (
+    Comparison,
+    Scheme,
+    Scored,
+    adoption,
+    blend_scored,
+    compare,
+    cross_validate,
+)
 from soilgsd.domain.errors import ConfigurationError, DataError, SoilGsdError
+from soilgsd.domain.grid import repair
 from soilgsd.domain.samples import site_groups
+
+COARSE_SIZES_MM = (2.0, 3.5, 6.3, 11.0, 20.0, 35.0, 63.0)
+"""Granulometry sizes at 9 px and above at 4.5 px/mm, where camera sharpening matters less."""
 
 FEATURES: dict[str, Callable[[], FeatureExtractor]] = {
     "texture": TextureFeatures,
     "texture-colour": lambda: TextureFeatures(with_colour=True),
     "texture-q75": lambda: TextureFeatures(scaler=PhotoScaler(ScaleSpec(degrade_quality=75))),
+    "granulometry": GranulometryFeatures,
+    "granulometry-coarse": lambda: GranulometryFeatures(sizes_mm=COARSE_SIZES_MM, flatten_mm=40.0),
+    "dinov2": DeepFeatures,
 }
 """Named feature extractors; ``--features a b`` concatenates them column-wise."""
 
@@ -200,6 +217,51 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _weights(raw: Sequence[float] | None, n: int) -> list[float]:
+    if raw is None:
+        return [1.0] * n
+    if len(raw) != n:
+        raise ConfigurationError(f"{len(raw)} weights for {n} inputs")
+    return list(raw)
+
+
+def cmd_blend_runs(args: argparse.Namespace) -> int:
+    """Average the held-out curves of saved runs (fixed weights) and score the blend per scheme."""
+    dataset = KaggleFiles().load()
+    runs = [load_run(p) for p in args.runs]
+    weights = _weights(args.weights, len(runs))
+    record: dict[str, Any] = {
+        "name": args.name, "blend_of": args.runs, "weights": weights, "sha": git_sha(), "version": __version__,
+        "created": datetime.now(UTC).isoformat(timespec="seconds"), "schemes": {},
+    }  # fmt: skip
+    for scheme in Scheme:
+        if all(scheme in r for r in runs):
+            scored = blend_scored([r[scheme] for r in runs], weights, dataset)
+            record["schemes"][str(scheme)] = scored.to_json()
+            print(f"{scheme:7} EMD {scored.mean:7.3f}  (n={len(scored.units)})")
+    if args.name:
+        atomic_write_bytes(RUNS / f"{args.name}.json", json.dumps(record, indent=1).encode())
+    return 0
+
+
+def cmd_blend_submissions(args: argparse.Namespace) -> int:
+    """Average submission files (fixed weights) into a new, checked submission."""
+    dataset = KaggleFiles().load()
+    weights = np.asarray(_weights(args.weights, len(args.files)), dtype=np.float64)
+    tables = []
+    for path in args.files:
+        ids, curves = read_curves(Path(path))
+        if sorted(ids) != sorted(dataset.test_ids):
+            raise DataError(f"{path} does not cover exactly the test ids")
+        lookup = dict(zip(ids, curves, strict=True))
+        tables.append(np.asarray([lookup[s] for s in dataset.test_ids]))
+    blended = np.tensordot(weights / weights.sum(), np.stack(tables), axes=1)
+    write_submission(args.out, dataset.test_ids, repair(blended))
+    problems = check_submission(args.out, dataset.test_ids)
+    print(f"wrote {args.out}; check: {'; '.join(problems) if problems else 'OK'}")
+    return 1 if problems else 0
+
+
 def cmd_predict(args: argparse.Namespace) -> int:
     """Fit on every training soil and write a checked submission for the test soils."""
     dataset = KaggleFiles().load()
@@ -259,6 +321,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_model_options(p)
     p.add_argument("--out", type=Path, default=Path("submissions/submission.csv"))
     p.set_defaults(func=cmd_predict)
+    p = sub.add_parser("blend-runs", help=cmd_blend_runs.__doc__)
+    p.add_argument("runs", nargs="+")
+    p.add_argument("--weights", type=float, nargs="+")
+    p.add_argument("--name", default="", help="save the blend as runs/<name>.json")
+    p.set_defaults(func=cmd_blend_runs)
+    p = sub.add_parser("blend-submissions", help=cmd_blend_submissions.__doc__)
+    p.add_argument("files", nargs="+")
+    p.add_argument("--weights", type=float, nargs="+")
+    p.add_argument("--out", type=Path, required=True)
+    p.set_defaults(func=cmd_blend_submissions)
     p = sub.add_parser("check-submission", help=cmd_check.__doc__)
     p.add_argument("path")
     p.set_defaults(func=cmd_check)

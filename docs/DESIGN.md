@@ -26,8 +26,8 @@ mean log-weighted EMD (half the absolute error summed over the first ten points)
 | Physical-scale texture features (DoG, local std, gradients, spectrum, grey histogram shape) | done 2026-11-24 |
 | Baselines: median curve, ridge on logit-PCA, kNN median, blend | done 2026-11-24 |
 | First submission `submissions/v1_ridge_knn.csv` | public LB 51.68 (2026-11-24) |
-| Pretrained-backbone features (DINOv2 / ConvNeXt) on 4.5 px/mm tiles | next |
-| Coarse-tail measurement on the native-resolution test photos (stone sizes, for Muenster / Testfeld / Audorfring) | next |
+| Pretrained-backbone features (DINOv2) on 4.5 px/mm tiles | done 2026-11-25: no gain |
+| Coarse-tail measurement (morphological granulometry) | done 2026-11-25: does not transfer to test photos |
 | Sand handling: route by predicted passing at 2 mm; fines prior for clean sands | idea |
 | External labelled data (LUH Deep / Visual Granulometry, CC BY-NC 3.0) | blocked on the licence question (COMPETITION.md) |
 
@@ -67,6 +67,14 @@ Mean EMD (lower is better). `loso` = leave one soil out (24 folds), `site` = lea
 | 2026-11-24 | blend | mean of ridge alpha 30 and kNN k 5 | 36.88 | 40.98 | 40.55 | best on site and camera, but vs r_a30: site +1.74, CI [-4.12, +7.69]: **not significant**; kept as the v1 candidate because it is never worse |
 | 2026-11-24 | blend_texture-colour | blend, texture + 4 chromaticity features | 35.96 | 40.70 | 40.50 | vs blend: site +0.29, CI [-2.56, +1.99], 11/13 groups; camera +0.05: not adopted (training cameras only; the iPhone colour shift is untested) |
 | 2026-11-24 | blend_texture-q75 | blend, test and H374 photos JPEG q75 after downsampling | 36.97 | 41.05 | 40.54 | CV changes only through H374, so CV cannot judge it; test predictions to be compared before use |
+| 2026-11-25 | blend_refactor | blend after the hardening refactor | 36.88 | 40.98 | 40.55 | identical to `blend` (gain 0.000): refactor verified |
+| 2026-11-25 | g_ridge / g_knn / g_blend | granulometry alone (19 features: bright and dark pattern spectra 0.63-63 mm) | 46.87 / 40.61 / 41.60 | 48.82 / 45.13 / 44.98 | 50.82 / 58.88 / 52.28 | worse than texture and camera-sensitive |
+| 2026-11-25 | tg_blend / tg_blend_a100 | blend on texture + granulometry, alpha 30 / 100 | 37.76 / 37.39 | 42.02 / 41.39 | 43.23 / 42.26 | worse than texture alone |
+| 2026-11-25 | gc_ridge | coarse granulometry (2-63 mm, lighting flattened at 40 mm) alone | 43.55 | 45.56 | 49.79 | |
+| 2026-11-25 | tgc_blend_a100 | blend on texture + coarse granulometry, alpha 100 | 36.07 | 40.01 | 41.41 | vs blend: site +0.97, CI [-4.23, +5.01]; camera -0.86: **not adopted**; test predictions move Muenster and Audorfring *finer* (see findings) |
+| 2026-11-25 | d_ridge_a100 / a300 / a1000 / a3000 | DINOv2 ViT-S/14, grey 224 px tiles (50 mm), mean embedding, ridge | 44.32 / 40.94 / 41.23 / 51.03 | 47.79 / 45.33 / 47.10 / 58.47 | 49.52 / 45.78 / 47.82 / 59.63 | matches the public report (LOSO 40.9); weaker than texture |
+| 2026-11-25 | d_knn / d_knn3 / d_blend_a1000 | DINOv2, kNN k 5 / 3, blend | 39.64 / 39.35 / 39.03 | 44.65 / 44.01 / 44.23 | 43.93 / 47.29 / 44.12 | |
+| 2026-11-25 | bx_* (`blend-runs`) | texture blend + DINOv2 run, curve average 1:1 and 2:1 | 36.84-37.97 | 41.31-42.07 | 40.66-41.94 | every mix at or above 40.98 on site: **not adopted** |
 
 Reference: public notebooks report honest CV of about 37-38 (leave one soil out) and 39-41 (site-grouped); the
 best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks/soil-psd-physics-not-deep-learning`).
@@ -93,6 +101,18 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
 - 2026-11-24: v1 public LB 51.68 against site CV 40.98. The strongest public notebook went from 51 to 25.6 on public LB
   with a cobble anchor for Muenster alone, so Muenster is probably one of the 3 public soils and our flat Muenster
   curve (above) likely dominates this score. Three soils say little about the private 7.
+
+- 2026-11-25: **granulometry does not transfer to the test photos.** On training soils the visible-grain d50 tracks the
+  coarse points (Spearman -0.69 with F(2 mm), -0.61 with F(20 mm); `scripts/experiments/coarse_quantiles.py`), and
+  Muenster's spectrum peaks at 35 mm, far coarser than any training soil. But the test *sands* (Airbus,
+  Kleinkummerfeld) get visible d84 of 19-26 mm, coarser than training gravels, and granulometry features shift by a
+  median 0.99 training sd between training and test photos, against 0.43 for texture
+  (`scripts/experiments/feature_shift.py`). Likely causes: surface relief on the sand trays and different sharpness of
+  our downsampling versus the host's. Used in a model, it moved Muenster and Audorfring finer, not coarser.
+- 2026-11-25: texture's largest train-test shifts are the grey-histogram tails (dark tail -2.0 sd, bright tail +1.9 sd):
+  lighter soils with fewer shadows, consistent with the sandy test soils rather than a pipeline artefact; finest-scale
+  sharpness differs by phone (iPhone 14 lowest, iPhone 16 highest), not by split.
+- 2026-11-25: frozen DINOv2 (grey tiles, Apache-2.0 weights) adds nothing to texture at any fixed blend weight.
 
 ## 7. Ideas not yet tried
 

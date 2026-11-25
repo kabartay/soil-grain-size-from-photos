@@ -13,11 +13,14 @@ soilgsd/
   application/     use cases, numpy only; reaches adapters through ports
     ports.py         Dataset, PhotoFeatures (validated); protocols DatasetSource, FeatureExtractor, CurveModel
     predict.py       Unit, Aggregate, FitOptions; fit_model, predict_samples
-    validation.py    Scheme, UnitScore, Scored; cross_validate, compare (site-group bootstrap), adoption
+    validation.py    Scheme, UnitScore, Scored; cross_validate, compare (site-group bootstrap), adoption,
+                     blend_scored (fixed-weight curve averages of saved runs)
   adapters/        everything with I/O or third-party libraries
     files.py         KaggleFiles: reads data/raw (labels, cameras, photos)
     images.py        ScaleSpec, PhotoScaler (EXIF, crop, area resampling to px/mm, PNG cache), atomic writes
     texture.py       TextureFeatures: multi-scale texture in millimetres
+    granulometry.py  GranulometryFeatures: bright/dark morphological pattern spectra in millimetres
+    deep.py          DeepFeatures: frozen DINOv2 embeddings of grey tiles (torch/timm imported lazily, MPS)
     feature_cache.py FeatureCache: per-extractor .npz of per-photo features, filled in parallel
     models.py        BaseCurveModel (ABC); MedianCurve, KnnMedian, RidgeLogitPca, Blend
     submission.py    write_submission, check_submission
@@ -56,7 +59,7 @@ CurveModel.fit / predict ──► raw curves ──► repair ──► (photo 
 ## Adding things
 
 - **A feature extractor:** a frozen dataclass in `adapters/` with `name` (unique, covers every parameter: it is the
-  cache key) and `extract(photo) -> FloatArray`. Register it in `FEATURES` in `interfaces/cli.py`; `--features a b`
+  cache key) and `extract(photo) -> FloatArray`; set `max_workers = 1` if it holds a GPU model. Register it in `FEATURES` in `interfaces/cli.py`; `--features a b`
   concatenates extractors.
 - **A model:** subclass `BaseCurveModel` in `adapters/models.py`, implement `name`, `_fit` and `_predict` (raw
   (n, 11) curves; the caller repairs), validate hyper-parameters in `__init__`. Register it in `MODELS`;

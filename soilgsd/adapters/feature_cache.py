@@ -36,6 +36,7 @@ class FeatureCache:
     Attributes:
         extractor: the feature extractor; its ``name`` is the cache key.
         workers: worker processes for missing photos (1 runs in-process). Keep at 4 or below on the shared Mac.
+            An extractor with a ``max_workers`` attribute caps it (GPU models use 1).
         cache_root: cache root; ``None`` uses :data:`CACHE_ROOT` at call time.
     """
 
@@ -83,8 +84,9 @@ class FeatureCache:
         todo = [p for p in photos if p.path not in rows]
         if todo:
             jobs = [(self.extractor, p) for p in todo]
-            if self.workers > 1 and len(todo) > 1:
-                with ProcessPoolExecutor(max_workers=self.workers) as pool:
+            workers = min(self.workers, int(getattr(self.extractor, "max_workers", self.workers)))
+            if workers > 1 and len(todo) > 1:
+                with ProcessPoolExecutor(max_workers=workers) as pool:
                     values = list(pool.map(_extract, jobs))
             else:
                 values = [_extract(job) for job in jobs]
