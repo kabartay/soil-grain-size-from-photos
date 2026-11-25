@@ -25,17 +25,22 @@ Personal Kaggle entry (not Finkele work). Repository, docs and chat are in Engli
 ## Code
 
 - Clean architecture: domain <- application <- adapters <- interfaces; `tests/test_architecture.py` enforces it.
-  New feature extractors and models are adapters implementing the ports in `soilgsd/application/ports.py`,
-  registered by name in `soilgsd/interfaces/cli.py`.
-- New code gets type hints and docstrings. Lint with `.venv/bin/ruff check soilgsd tests scripts`.
-- Run tools with `.venv/bin/python` (Python 3.12). `.venv/bin/python -m pytest` before every commit.
+  New feature extractors and models are adapters implementing the ports in `soilgsd/application/ports.py`
+  (models subclass `BaseCurveModel`), registered by name in `soilgsd/interfaces/cli.py`. See docs/ARCHITECTURE.md.
+- New code gets a module header, docstrings (with `Raises:`) and full type hints. Before every commit:
+  `.venv/bin/python -m pytest`, `.venv/bin/ruff check soilgsd tests scripts`, `.venv/bin/mypy` (strict).
+- Errors: raise `DataError` / `ConfigurationError` / `NotFittedError` (soilgsd/domain/errors.py), wrapping
+  third-party exceptions with `from`; never a bare `except`. Options are enums, not strings. Writes are atomic.
+- A refactor must reproduce the recorded CV of the current best run exactly (`compare` gain 0.000).
+- Run tools with `.venv/bin/python` (Python 3.12).
 - Every prediction leaves through `soilgsd.domain.grid.repair`; every submission file through `check-submission`.
 
 ## Validation and adoption
 
 - Three schemes: `loso`, `site` (primary; site groups from `site_groups`), `camera` (site + other cameras only).
-- Adoption rule: `compare` shows the site-group bootstrap 95% CI of the gain above zero on `site`, and `camera`
-  does not get worse. With 13 site groups only large gains pass; record the outcome either way.
+- Adoption rule (`adoption()` in validation.py, printed by `compare`): the site-group bootstrap 95% CI of the `site`
+  gain lies above zero, and the mean `camera` gain is not negative. With 13 site groups only large gains pass;
+  record the outcome either way.
 - Record every run, adopted or not, in the results table of `docs/DESIGN.md`; save it with `--name` to `runs/`.
 
 ## Machine

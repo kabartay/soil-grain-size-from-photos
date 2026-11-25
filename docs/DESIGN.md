@@ -44,6 +44,8 @@ mean log-weighted EMD (half the absolute error summed over the first ten points)
 | 2026-11-24 | Adoption: site-group bootstrap CI of the gain above 0 on `site`, `camera` not worse | Soils of one site are not independent | `soilgsd.application.validation.compare` |
 | 2026-11-24 | Nothing from the GRAI2/GRAI3 papers, model or demo, and no published lab results for HPC soils | Host: ineligible for prizes | discussion 747242 |
 | 2026-11-24 | No openspec here (unlike CASMI/Santa) | Six days to the deadline; DESIGN.md is the single log | owner may override |
+| 2026-11-25 | Hardened codebase: typed error hierarchy, enums for options, validated containers, `BaseCurveModel`, atomic writes, mypy strict | Owner request; fail loudly at the boundary instead of deep in numpy | 50 tests; blend CV reproduced exactly (gain 0.000), v1 CSV identical except LF line endings |
+| 2026-11-25 | Adoption rule in code = the documented one (site CI > 0, camera gain >= 0); the extra half-of-groups condition removed | Code and docs disagreed | `adoption()` |
 
 ## 4. Results
 
