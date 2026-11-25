@@ -42,7 +42,14 @@ def main() -> None:
         print(f"  [{i}] {n}")
     print("\nper-point median of public predictions (consensus):")
     for sid, j in order.items():
-        print(f"  {sid[:26]:26} " + " ".join(f"{v:5.1f}" for v in consensus[j]) + "\n  " + " " * 26 + " ".join(f"{v:5.1f}" for v in ours[j]) + "  (v1)")
+        print(
+            f"  {sid[:26]:26} "
+            + " ".join(f"{v:5.1f}" for v in consensus[j])
+            + "\n  "
+            + " " * 26
+            + " ".join(f"{v:5.1f}" for v in ours[j])
+            + "  (v1)"
+        )
 
 
 if __name__ == "__main__":

@@ -70,3 +70,13 @@ def test_blend_scored_is_valid_and_rescored():
         blend_scored([a, Scored(Scheme.LOSO, a.units)], [1, 1], dataset)
     with pytest.raises(DataError):
         blend_scored([a, Scored(Scheme.SITE, [])], [1, 1], dataset)
+
+
+def test_visible_quantile():
+    from soilgsd.adapters.granulometry import visible_quantile_mm
+
+    sizes = (1.0, 10.0, 100.0)
+    feats = np.log(np.array([0.0001, 1.0, 0.0001, 0, 0, 0, 0.5]) + 1e-12)
+    assert visible_quantile_mm(feats, sizes, 0.5) == pytest.approx(10**0.5, rel=0.05)
+    with pytest.raises(ConfigurationError):
+        visible_quantile_mm(feats, sizes, 1.5)

@@ -23,13 +23,13 @@ from soilgsd import __version__
 from soilgsd.adapters.deep import DeepFeatures
 from soilgsd.adapters.feature_cache import FeatureCache
 from soilgsd.adapters.files import KaggleFiles, read_curves
-from soilgsd.adapters.granulometry import GranulometryFeatures
+from soilgsd.adapters.granulometry import GranulometryFeatures, visible_quantile_mm
 from soilgsd.adapters.images import PhotoScaler, ScaleSpec, atomic_write_bytes, open_photo
 from soilgsd.adapters.models import KnnMedian, MedianCurve, ModelBuilder, RidgeLogitPca, ridge_knn_blend
 from soilgsd.adapters.submission import check_submission, write_submission
 from soilgsd.adapters.texture import TextureFeatures
 from soilgsd.application.ports import CurveModel, Dataset, FeatureExtractor, PhotoFeatures
-from soilgsd.application.predict import Aggregate, FitOptions, Unit, fit_model, predict_samples
+from soilgsd.application.predict import Aggregate, FitOptions, Unit, fit_model, predict_samples, sample_means
 from soilgsd.application.validation import (
     Comparison,
     Scheme,
@@ -41,6 +41,7 @@ from soilgsd.application.validation import (
 )
 from soilgsd.domain.errors import ConfigurationError, DataError, SoilGsdError
 from soilgsd.domain.grid import repair
+from soilgsd.domain.priors import PriorRules
 from soilgsd.domain.samples import site_groups
 
 COARSE_SIZES_MM = (2.0, 3.5, 6.3, 11.0, 20.0, 35.0, 63.0)
@@ -262,6 +263,42 @@ def cmd_blend_submissions(args: argparse.Namespace) -> int:
     return 1 if problems else 0
 
 
+def visible_medians(dataset: Dataset, workers: int) -> dict[str, float]:
+    """Visible median grain size (mm) of every sample, from the coarse granulometry features averaged over photos."""
+    extractor = FEATURES["granulometry-coarse"]()
+    if not isinstance(extractor, GranulometryFeatures):
+        raise ConfigurationError("granulometry-coarse must be a GranulometryFeatures extractor")
+    table = FeatureCache(extractor, workers=workers).features(dataset.photos)
+    means, ids = sample_means(table, [*dataset.train_ids, *dataset.test_ids])
+    return {sid: visible_quantile_mm(row, extractor.sizes_mm) for sid, row in zip(ids, means, strict=True)}
+
+
+def cmd_apply_priors(args: argparse.Namespace) -> int:
+    """Apply the fixed physical rules (clean sand, coarse shift; soilgsd/domain/priors.py) to a submission file."""
+    dataset = KaggleFiles().load()
+    ids, curves = read_curves(Path(args.base))
+    if sorted(ids) != sorted(dataset.test_ids):
+        raise DataError(f"{args.base} does not cover exactly the test ids")
+    rules = PriorRules()
+    d50 = visible_medians(dataset, args.workers)
+    train_max = max(d50[s] for s in dataset.train_ids)
+    lookup = dict(zip(ids, curves, strict=True))
+    out = []
+    print(f"training maximum visible d50 {train_max:.2f} mm")
+    print(f"{'soil':28} {'sand w':>6} {'d50vis':>6} {'ratio':>5}  curve after the rules")
+    for sid in dataset.test_ids:
+        base = repair(lookup[sid])
+        ratio = d50[sid] / train_max
+        new = rules.apply(base, coarse_ratio=ratio)
+        out.append(new)
+        print(f"{sid[:28]:28} {rules.sand_weight(base):6.2f} {d50[sid]:6.2f} {ratio:5.2f}  "
+              + " ".join(f"{v:5.1f}" for v in new))  # fmt: skip
+    write_submission(args.out, dataset.test_ids, np.asarray(out))
+    problems = check_submission(args.out, dataset.test_ids)
+    print(f"wrote {args.out}; check: {'; '.join(problems) if problems else 'OK'}")
+    return 1 if problems else 0
+
+
 def cmd_predict(args: argparse.Namespace) -> int:
     """Fit on every training soil and write a checked submission for the test soils."""
     dataset = KaggleFiles().load()
@@ -332,6 +369,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--weights", type=float, nargs="+")
     p.add_argument("--out", type=Path, required=True)
     p.set_defaults(func=cmd_blend_submissions)
+    p = sub.add_parser("apply-priors", help=cmd_apply_priors.__doc__)
+    p.add_argument("base", help="submission CSV to post-process")
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--workers", type=int, default=4)
+    p.set_defaults(func=cmd_apply_priors)
     p = sub.add_parser("check-submission", help=cmd_check.__doc__)
     p.add_argument("path")
     p.set_defaults(func=cmd_check)

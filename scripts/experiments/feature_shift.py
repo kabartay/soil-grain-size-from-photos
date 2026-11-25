@@ -24,14 +24,18 @@ def main() -> None:
         mu, sd = values[train].mean(axis=0), values[train].std(axis=0) + 1e-9
         shift = (values[test].mean(axis=0) - mu) / sd
         top = np.argsort(-np.abs(shift))[:5]
-        print(f"{name:20} median |shift| {np.median(np.abs(shift)):.2f} sd; largest: "
-              + ", ".join(f"f{j} {shift[j]:+.1f}" for j in top))
+        print(
+            f"{name:20} median |shift| {np.median(np.abs(shift)):.2f} sd; largest: "
+            + ", ".join(f"f{j} {shift[j]:+.1f}" for j in top)
+        )
         if name.startswith("texture"):
             by_camera: dict[str, list[float]] = {}
             for i, p in enumerate(dataset.photos):
                 by_camera.setdefault(p.camera.name, []).append(float(values[i, 0]))
-            print("   finest DoG log-energy by camera: "
-                  + ", ".join(f"{c} {np.mean(v):+.2f}" for c, v in sorted(by_camera.items())))
+            print(
+                "   finest DoG log-energy by camera: "
+                + ", ".join(f"{c} {np.mean(v):+.2f}" for c, v in sorted(by_camera.items()))
+            )
 
 
 if __name__ == "__main__":

@@ -46,6 +46,7 @@ mean log-weighted EMD (half the absolute error summed over the first ten points)
 | 2026-11-24 | No openspec here (unlike CASMI/Santa) | Six days to the deadline; DESIGN.md is the single log | owner may override |
 | 2026-11-25 | Hardened codebase: typed error hierarchy, enums for options, validated containers, `BaseCurveModel`, atomic writes, mypy strict | Owner request; fail loudly at the boundary instead of deep in numpy | 50 tests; blend CV reproduced exactly (gain 0.000), v1 CSV identical except LF line endings |
 | 2026-11-25 | Adoption rule in code = the documented one (site CI > 0, camera gain >= 0); the extra half-of-groups condition removed | Code and docs disagreed | `adoption()` |
+| 2026-11-25 | Second final pick = v1 + fixed physical rules (`soilgsd/domain/priors.py`, `apply-priors`): clean-sand rule (fines 5%, 0.2 mm at the 0.063/0.63 mean) weighted by predicted passing 2 mm (0 at 80%, 1 at 95%); for predicted passing 2 mm under 50%, shift the curve coarser by visible d50 / training maximum (4.45 mm) | The better of two picks counts, and the sands are the dominant unknown (public pipelines 5-25% fines vs v1 33-45%); rules fixed before any submission with them, not tuned on the leaderboard | owner, 2026-11-25; training cost measured, not used for tuning (below) |
 
 ## 4. Results
 
@@ -79,6 +80,7 @@ Mean EMD (lower is better). `loso` = leave one soil out (24 folds), `site` = lea
 | 2026-11-25 | bal_blend / bal_blend_p05 | blend, site-balanced: ridge weights 1/n_site (power 1 / 0.5), kNN at most 1 neighbour per site | 39.34 / 39.06 | 42.92 / 42.84 | 48.37 / 48.15 | vs blend: camera -7.8, CI [-13.0, -1.1]: **significantly worse** |
 | 2026-11-25 | bal_blend_cap2 | same, at most 2 neighbours per site | 38.04 | 41.52 | 40.80 | site -0.54, CI [-3.19, +1.89]: not adopted |
 | 2026-11-25 | bal_ridge / bal_knn / bal_knn_cap2 | balanced ridge alpha 30 / kNN cap 1 / kNN cap 2 | 40.31 / 40.82 / 38.69 | 42.81 / 45.28 / 42.86 | 43.52 / 58.24 / 42.13 | ridge unchanged (site -0.09); kNN cap 1 camera -16.2, CI [-26.4, -4.5] |
+| 2026-11-25 | blend + priors (`scripts/experiments/priors_on_training.py`) | v1 held-out curves after the fixed rules | | 51.38 | 52.01 | the expected cost on silty training soils (site -10.4, CI [-29.1, +1.1]): F827, H126, H549, H668, G190, H493 lose 40-55 each; the one clean sand H616 gains 68.4 -> 7.5, cobble soils H038/H037 gain 34/22. A bet against the training distribution, by design |
 
 Reference: public notebooks report honest CV of about 37-38 (leave one soil out) and 39-41 (site-grouped); the
 best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks/soil-psd-physics-not-deep-learning`).
@@ -88,6 +90,7 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
 | Date | File | Config | sha | site CV | Public LB (3 soils) |
 |---|---|---|---|---|---|
 | 2026-11-24 | `submissions/v1_ridge_knn.csv` | `--model ridge+knn --param alpha=30` | 374aff4 | 40.98 | 51.68 |
+| 2026-11-25 | `submissions/v2_v1_priors.csv` | `apply-priors submissions/v1_ridge_knn.csv` | SHA_V2 | (51.38 on training, see results) | PENDING |
 
 ## 6. Findings
 

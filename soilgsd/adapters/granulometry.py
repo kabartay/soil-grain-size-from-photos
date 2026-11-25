@@ -119,3 +119,23 @@ class GranulometryFeatures:
         ppm = self.scaler.spec.target_ppm
         grey = flatten(standardised_grey(self.scaler.load(photo)), ppm, self.flatten_mm)
         return pattern_spectrum(grey, ppm, self.sizes_mm)
+
+
+def visible_quantile_mm(features: FloatArray, sizes_mm: tuple[float, ...], q: float = 0.5) -> float:
+    """Size (mm) below which a share ``q`` of the bright pattern spectrum lies, interpolated on the log-size axis.
+
+    Args:
+        features: a :class:`GranulometryFeatures` vector (or a mean of several) built with ``sizes_mm``.
+        sizes_mm: the extractor's sizes.
+        q: quantile in (0, 1).
+
+    Raises:
+        ConfigurationError: ``q`` outside (0, 1) or a vector of the wrong length.
+    """
+    if not 0 < q < 1:
+        raise ConfigurationError(f"q must be in (0, 1), got {q}")
+    if len(features) != 2 * len(sizes_mm) + 1:
+        raise ConfigurationError(f"{len(features)} features do not match {len(sizes_mm)} sizes")
+    mass = np.exp(np.asarray(features[: len(sizes_mm)], dtype=np.float64))
+    cumulative = np.cumsum(mass) / mass.sum()
+    return float(10 ** np.interp(q, cumulative, np.log10(sizes_mm)))
