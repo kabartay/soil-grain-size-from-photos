@@ -35,6 +35,8 @@ from soilgsd.domain.errors import ConfigurationError
 from soilgsd.domain.samples import Photo
 
 _EPS = 1e-6
+GROUPS = ("dog", "std", "grad", "spectrum", "shape")
+"""Feature groups in vector order (see the module table); ``TextureFeatures.groups`` selects a subset."""
 _LUMA = np.array([0.299, 0.587, 0.114], dtype=np.float32)
 
 GreyArray = NDArray[np.float32]
@@ -108,9 +110,11 @@ class TextureFeatures:
         windows_mm: local-std window sizes.
         spectrum_cpmm: radial band edges in cycles per millimetre (increasing, at most the Nyquist ppm / 2).
         with_colour: append chromaticity features.
+        groups: feature groups to compute, a subset of :data:`GROUPS` kept in :data:`GROUPS` order.
 
     Raises:
-        ConfigurationError: empty or non-increasing scales or band edges, or edges above the Nyquist frequency.
+        ConfigurationError: empty or non-increasing scales or band edges, edges above the Nyquist frequency, or
+            unknown or empty groups.
     """
 
     scaler: PhotoScaler = field(default_factory=PhotoScaler)
@@ -118,8 +122,12 @@ class TextureFeatures:
     windows_mm: tuple[float, ...] = (1.0, 2.0, 4.0, 8.0, 16.0, 32.0)
     spectrum_cpmm: tuple[float, ...] = (0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.25)
     with_colour: bool = False
+    groups: tuple[str, ...] = GROUPS
 
     def __post_init__(self) -> None:
+        if not self.groups or set(self.groups) - set(GROUPS):
+            raise ConfigurationError(f"groups must be a non-empty subset of {GROUPS}, got {self.groups}")
+        object.__setattr__(self, "groups", tuple(g for g in GROUPS if g in self.groups))
         for label, values in (("scales_mm", self.scales_mm), ("spectrum_cpmm", self.spectrum_cpmm)):
             if len(values) < 2 or any(b <= a for a, b in itertools.pairwise(values)) or values[0] <= 0:
                 raise ConfigurationError(f"{label} must be at least two increasing positive values, got {values}")
@@ -139,26 +147,29 @@ class TextureFeatures:
         return (
             f"texture_{self.scaler.spec.tag}_s{join(self.scales_mm)}_w{join(self.windows_mm)}"
             f"_f{join(self.spectrum_cpmm)}_c{int(self.with_colour)}"
+            + ("" if self.groups == GROUPS else "_g" + "-".join(self.groups))
         )
 
     @property
     def width(self) -> int:
         """Length of the feature vector."""
         n_s, n_w, n_b = len(self.scales_mm), len(self.windows_mm), len(self.spectrum_cpmm)
-        return n_s + n_w + (n_s - 1) + (n_b - 1) + 4 + (4 if self.with_colour else 0)
+        sizes = {"dog": n_s, "std": n_w, "grad": n_s - 1, "spectrum": n_b - 1, "shape": 4}
+        return sum(sizes[g] for g in self.groups) + (4 if self.with_colour else 0)
 
     def extract(self, photo: Photo) -> FloatArray:
         """Feature vector of one photo (length :attr:`width`)."""
         rgb = self.scaler.load(photo)
         grey = standardised_grey(rgb)
         ppm = self.scaler.spec.target_ppm
-        parts = [
-            dog_energies(grey, [s * ppm for s in self.scales_mm]),
-            local_std(grey, [round(w * ppm) for w in self.windows_mm]),
-            gradient_energy(grey, [s * ppm for s in self.scales_mm[1:]]),
-            spectrum_bands(grey, ppm, self.spectrum_cpmm),
-            grey_shape(grey),
-        ]
+        compute = {
+            "dog": lambda: dog_energies(grey, [s * ppm for s in self.scales_mm]),
+            "std": lambda: local_std(grey, [round(w * ppm) for w in self.windows_mm]),
+            "grad": lambda: gradient_energy(grey, [s * ppm for s in self.scales_mm[1:]]),
+            "spectrum": lambda: spectrum_bands(grey, ppm, self.spectrum_cpmm),
+            "shape": lambda: grey_shape(grey),
+        }
+        parts = [compute[g]() for g in self.groups]
         if self.with_colour:
             parts.append(chromaticity(rgb))
         return np.concatenate(parts)

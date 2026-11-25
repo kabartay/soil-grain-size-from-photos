@@ -65,6 +65,21 @@ MODELS: dict[str, ModelBuilder] = {
 }
 """Named model constructors; keyword hyper-parameters come from ``--param name=value``."""
 
+TEXTURE_SUBSETS: tuple[tuple[str, ...], ...] = (
+    ("std", "grad"), ("std",), ("dog", "std", "grad"), ("std", "grad", "shape"), ("dog", "std"),
+)  # fmt: skip
+"""Feature-group subsets registered as ``texture-<groups>`` (ablations of the full texture vector)."""
+
+
+def _texture_subset(groups: tuple[str, ...]) -> Callable[[], FeatureExtractor]:
+    def build() -> FeatureExtractor:
+        return TextureFeatures(groups=groups)
+
+    return build
+
+
+FEATURES.update({f"texture-{'-'.join(g)}": _texture_subset(g) for g in TEXTURE_SUBSETS})
+
 RUNS = Path("runs")
 """Where ``evaluate --name`` stores run records."""
 

@@ -138,3 +138,18 @@ def test_site_balancing():
     with pytest.raises(ConfigurationError):
         RidgeLogitPca().fit(x, y, groups[:2])
     assert RidgeLogitPca(alpha=1.0).fit(x, y, groups).predict(x).shape == (4, N_POINTS)
+
+
+def test_texture_groups(tmp_path):
+    full = TextureFeatures()
+    subset = TextureFeatures(groups=("grad", "std"))
+    assert subset.groups == ("std", "grad") and subset.width == 12 and full.width == 29
+    assert "_g" not in full.name and subset.name.endswith("_gstd-grad")
+    with pytest.raises(ConfigurationError):
+        TextureFeatures(groups=("colour",))
+    src = _jpeg(tmp_path / "Cam_X_01.jpg", (300, 400), seed=3)
+    photo = Photo(str(src), Camera("Cam", 400, 300, 4.5), "X")
+    scaler = PhotoScaler(ScaleSpec(target_ppm=4.5, crop=1.0), cache_root=tmp_path)
+    a = TextureFeatures(scaler=scaler).extract(photo)
+    b = TextureFeatures(scaler=scaler, groups=("std", "grad")).extract(photo)
+    assert np.allclose(b, a[7:19])  # std (6) and grad (6) follow the 7 DoG bands
