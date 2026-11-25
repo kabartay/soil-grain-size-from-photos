@@ -153,7 +153,7 @@ Errors raised on purpose derive from `SoilGsdError` (`DataError`, `Configuration
 Caches and submission files are written atomically. Checks to run before every commit:
 
 ```bash
-.venv/bin/python -m pytest              # 61 tests
+.venv/bin/python -m pytest              # 63 tests (includes every CLI command end to end)
 .venv/bin/ruff check soilgsd tests
 .venv/bin/mypy                          # strict
 ```
@@ -167,6 +167,7 @@ Caches and submission files are written atomically. Checks to run before every c
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Layers, data flow, how to add feature extractors and models |
 | [docs/DESIGN.md](docs/DESIGN.md) | Decisions, every result, findings, next ideas |
 | [docs/SUBMISSION.md](docs/SUBMISSION.md) | How a submission is made and recorded |
+| [docs/METHOD.md](docs/METHOD.md) | Method description for the host (prize obligations): pipeline, parameters, reproduction |
 
 ## Rules, licences and data
 

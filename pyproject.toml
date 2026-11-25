@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 license = { file = "LICENSE" }
 authors = [{ name = "Mukharbek Organokov" }]
 readme = "README.md"
-dependencies = ["numpy", "scipy", "scikit-learn", "pillow"]
+dependencies = ["numpy==2.5.5", "scipy==1.18.1", "scikit-learn==1.9.1", "pillow==13.0.0"]
 
 [project.urls]
 Repository = "https://github.com/kabartay/soil-grain-size-from-photos"

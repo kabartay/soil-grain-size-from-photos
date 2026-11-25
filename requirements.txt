@@ -1,6 +1,5 @@
-# Runtime dependencies (Python 3.12). Versions measured in the local .venv on 2026-11-24.
-numpy
-scipy
-scikit-learn==1.9.1
-scikit-image==0.26.0
-pillow
+# Runtime dependencies (Python 3.12), pinned to the versions that reproduced both final picks on 2026-11-25.
+numpy==2.5.5          # BSD-3-Clause
+scipy==1.18.1         # BSD-3-Clause
+scikit-learn==1.9.1   # BSD-3-Clause
+pillow==13.0.0        # MIT-CMU
