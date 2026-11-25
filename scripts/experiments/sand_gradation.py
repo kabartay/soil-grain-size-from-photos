@@ -63,9 +63,8 @@ def main() -> None:
         f025 = fines + (f2 - fines) * hi.mean(0)[0]
         f063 = fines + (f2 - fines) * hi.mean(0)[2]
         label = "label" if sid == "H374" else "v2"
-        print(
-            f"{'':26} implied F(0.25)~{f025:5.1f} F(0.63)~{f063:5.1f} | {label}: F(0.2) {ref[4]:5.1f} F(0.63) {ref[5]:5.1f}"
-        )
+        implied = f"implied F(0.25)~{f025:5.1f} F(0.63)~{f063:5.1f}"
+        print(f"{'':26} {implied} | {label}: F(0.2) {ref[4]:5.1f} F(0.63) {ref[5]:5.1f}")
 
 
 if __name__ == "__main__":
