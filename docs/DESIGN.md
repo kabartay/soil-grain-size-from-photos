@@ -167,6 +167,19 @@ Final picks selected on Kaggle by the owner on 2026-11-25: v1 and v2. Private sc
 - 2026-11-25: the base model is at what the 24 soils support: every variant since v1 (colour, granulometry, DINOv2,
   site balancing, feature-group subsets) fails the adoption rule.
 
+- 2026-11-25: **external labelled data reviewed (read-only, nothing downloaded).**
+  (a) LUH "Deep Granulometry" (DOI 10.25835/61y9peiq) and "Visual Granulometry" (10.25835/etbkk0pb), Coenen et al.:
+  concrete aggregate sieved and recombined in the lab, photographed in a measurement vessel (about 2-8 px/mm; a fine
+  0-2 mm set at 28.5 um/px), CC BY-NC 3.0. Processed aggregate, not natural soil, and the licence question for prize
+  winners is open: not suitable for the sands-fines question.
+  (b) ETS Montreal "Photogranulometry dataset" (Plante St-Cyr, Duhaime et al.; DOI 10.20383/103.01316 on FRDR;
+  arXiv 2506.17469): 321 natural soils from the Montreal region, sieve and hydrometer PSDs, 12,714 images at
+  8192 x 5464 px (about 25 px/mm), thin layer on white trays, moist and dry; CC BY 4.0 on FRDR (the ETS portal footer
+  reserves AI-training rights for its own pages, a conflict to clear before use). Not the GRAI data and no HPC soils.
+  On 2026-11-25 FRDR showed "No files uploaded ... currently being backed up": not downloadable. Its photos differ
+  from ours (spread thin layer vs. packed tray surface); its 321 measured curves could set a data-driven gradation
+  prior for clean sands (F(0.2), F(0.63) given fines under 5%) if a PSD table becomes downloadable on its own.
+
 ## 7. Ideas not yet tried
 
 - Pretrained backbone embeddings on 4.5 px/mm tiles, blended with texture (one public notebook: 50/50 blend gave
