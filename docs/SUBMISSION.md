@@ -19,6 +19,13 @@ Plan agreed with the owner on 2026-11-25: **v1** (`submissions/v1_ridge_knn.csv`
 (`submissions/v2_v1_priors.csv`, made by `apply-priors` from v1 at `cc357c0`). The two differ mainly on the test
 sands' fines (v1 33-45%, v2 5-11%), so whichever way the truth falls, one pick is on the right side.
 
+## Reproducing the final picks
+
+`scripts/reproduce.sh` rebuilds both files from the competition data with a fresh cache and checks them against the
+SHA-256 of the submitted files (line endings normalised): verified on 2026-11-25, both OK, 5 min 48 s on the shared
+Mac with 4 workers. This is the code delivery the prize conditions ask for: training (fit on the 24 soils) and
+inference in one command, environment in `requirements.txt` (Python 3.12).
+
 ## General guidance
 
 Two picks; the better private score counts. Pick by `site` and `camera` CV, preferring two different

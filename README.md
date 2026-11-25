@@ -99,7 +99,8 @@ kaggle competitions download soil-grain-size-from-photos -p data/raw
 .venv/bin/python -m soilgsd predict  --model ridge+knn --param alpha=30 --out submissions/v1_ridge_knn.csv
 ```
 
-`SOILGSD_DATA` and `SOILGSD_CACHE` move the data and cache folders.
+`SOILGSD_DATA` and `SOILGSD_CACHE` move the data and cache folders. `scripts/reproduce.sh` rebuilds both final
+submissions from scratch and checks them against the files submitted to Kaggle (about 6 minutes).
 
 ## Commands
 
@@ -152,7 +153,7 @@ Errors raised on purpose derive from `SoilGsdError` (`DataError`, `Configuration
 Caches and submission files are written atomically. Checks to run before every commit:
 
 ```bash
-.venv/bin/python -m pytest              # 60 tests
+.venv/bin/python -m pytest              # 61 tests
 .venv/bin/ruff check soilgsd tests
 .venv/bin/mypy                          # strict
 ```
