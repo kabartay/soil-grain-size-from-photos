@@ -29,7 +29,7 @@ mean log-weighted EMD (half the absolute error summed over the first ten points)
 | Pretrained-backbone features (DINOv2) on 4.5 px/mm tiles | done 2026-11-25: no gain |
 | Coarse-tail measurement (morphological granulometry) | done 2026-11-25: does not transfer to test photos |
 | Sand handling: route by predicted passing at 2 mm; fines prior for clean sands | idea |
-| External labelled data | LUH sets unsuitable; ETS Montreal (CC BY 4.0) not downloadable on 2026-11-25. **Check FRDR again on 2026-11-27** (owner agreed): if the PSD table downloads on its own, v3 = v2 with data-driven clean-sand 0.2 / 0.63 mm points, shown to the owner before any upload; v3 replaces v2 only if re-selected before the deadline |
+| External labelled data | LUH sets unsuitable; ETS Montreal (CC BY 4.0) not downloadable on 2026-11-25. **Check FRDR again on 2026-11-26/27** (owner agreed; 2026-11-26 12:07: FRDR unreachable, connection timed out from the Mac and refused from the fetch tool while doi.org still redirects to it; retry 2026-11-27 10:07; last useful day to build a v3 is 2026-11-28): if the PSD table downloads on its own, v3 = v2 with data-driven clean-sand 0.2 / 0.63 mm points, shown to the owner before any upload; v3 replaces v2 only if re-selected before the deadline |
 
 ## 3. Decisions
 
