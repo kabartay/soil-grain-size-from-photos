@@ -82,6 +82,7 @@ Mean EMD (lower is better). `loso` = leave one soil out (24 folds), `site` = lea
 | 2026-11-25 | bal_ridge / bal_knn / bal_knn_cap2 | balanced ridge alpha 30 / kNN cap 1 / kNN cap 2 | 40.31 / 40.82 / 38.69 | 42.81 / 45.28 / 42.86 | 43.52 / 58.24 / 42.13 | ridge unchanged (site -0.09); kNN cap 1 camera -16.2, CI [-26.4, -4.5] |
 | 2026-11-25 | blend + priors (`scripts/experiments/priors_on_training.py`) | v1 held-out curves after the fixed rules | | 51.38 | 52.01 | the expected cost on silty training soils (site -10.4, CI [-29.1, +1.1]): F827, H126, H549, H668, G190, H493 lose 40-55 each; the one clean sand H616 gains 68.4 -> 7.5, cobble soils H038/H037 gain 34/22. A bet against the training distribution, by design |
 | 2026-11-25 | abl_texture-std-grad / -std / -dog-std-grad / -std-grad-shape / -dog-std | v1 model on texture feature-group subsets (`TextureFeatures.groups`) | 36.42 / 39.30 / 35.92 / 38.38 / 40.01 | 39.38 / 42.53 / 39.57 / 42.36 / 43.32 | 48.78 / 53.88 / 42.10 / 40.26 / 39.87 | best site (std+grad) +1.60, CI [-0.76, +5.29] but camera -8.23; dog+std+grad site +1.41, camera -1.55: **not adopted**; the full vector stays |
+| 2026-11-28 | cooc_tc / cooc_tg / cooc_tl / cooc_c | v1 model on texture + GLCM and LBP (`cooc`, 40 features) / texture + GLCM (20) / texture + LBP (20) / GLCM and LBP alone | 39.90 / 39.04 / 36.39 / 40.99 | 44.33 / 42.75 / 41.00 / 45.11 | 46.43 / 48.51 / 42.35 / 54.38 | best (texture + LBP) vs blend: site -0.01, CI [-2.00, +3.85]; camera -1.80: **not adopted**; GLCM is camera-sensitive |
 
 Reference: public notebooks report honest CV of about 37-38 (leave one soil out) and 39-41 (site-grouped); the
 best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks/soil-psd-physics-not-deep-learning`).
@@ -166,6 +167,16 @@ Final picks selected on Kaggle by the owner on 2026-11-25: v1 and v2. Private sc
   coincidence. v2's fixed 0.2 mm midpoint stays.
 - 2026-11-25: the base model is at what the 24 soils support: every variant since v1 (colour, granulometry, DINOv2,
   site balancing, feature-group subsets) fails the adoption rule.
+
+- 2026-11-28: **third public-notebook review** (owner-sent links; text only, nothing executed; the three GRAI3
+  notebooks not opened, as their model is ineligible). Four were unchanged since the 2026-11-25 review. New: the
+  "soil-arena" MobileNetV3 rounds 11, 13 and 16 (resolution-corrected ppm, flip/rotation duplication, a pinball
+  median head) publish no outputs; their notes give OOF 33.3-33.7 on 4 folds that split site groups (H366-H374
+  across three folds), so not comparable with our site CV, and report that pretraining on the FRDR ETS data tied
+  (33.66 vs 33.70): little was lost by dropping v3. The "Wasserstein-1 dual-scale MIL" notebook (stratified 8-fold,
+  not site-grouped, no outputs) lists GLCM, LBP, Lab colour, frozen ConvNeXt/DINOv2 with attention pooling and a
+  fine-tuned ConvNeXt. Only GLCM/LBP was untried here and CPU-sized: tested (cooc_* runs), not adopted. A
+  fine-tuned CNN needs a GPU and a site-grouped protocol; not started two days before the deadline.
 
 - 2026-11-25: **external labelled data reviewed (read-only, nothing downloaded).**
   (a) LUH "Deep Granulometry" (DOI 10.25835/61y9peiq) and "Visual Granulometry" (10.25835/etbkk0pb), Coenen et al.:
