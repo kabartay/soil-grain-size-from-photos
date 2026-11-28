@@ -83,6 +83,8 @@ Mean EMD (lower is better). `loso` = leave one soil out (24 folds), `site` = lea
 | 2026-11-25 | blend + priors (`scripts/experiments/priors_on_training.py`) | v1 held-out curves after the fixed rules | | 51.38 | 52.01 | the expected cost on silty training soils (site -10.4, CI [-29.1, +1.1]): F827, H126, H549, H668, G190, H493 lose 40-55 each; the one clean sand H616 gains 68.4 -> 7.5, cobble soils H038/H037 gain 34/22. A bet against the training distribution, by design |
 | 2026-11-25 | abl_texture-std-grad / -std / -dog-std-grad / -std-grad-shape / -dog-std | v1 model on texture feature-group subsets (`TextureFeatures.groups`) | 36.42 / 39.30 / 35.92 / 38.38 / 40.01 | 39.38 / 42.53 / 39.57 / 42.36 / 43.32 | 48.78 / 53.88 / 42.10 / 40.26 / 39.87 | best site (std+grad) +1.60, CI [-0.76, +5.29] but camera -8.23; dog+std+grad site +1.41, camera -1.55: **not adopted**; the full vector stays |
 | 2026-11-28 | cooc_tc / cooc_tg / cooc_tl / cooc_c | v1 model on texture + GLCM and LBP (`cooc`, 40 features) / texture + GLCM (20) / texture + LBP (20) / GLCM and LBP alone | 39.90 / 39.04 / 36.39 / 40.99 | 44.33 / 42.75 / 41.00 / 45.11 | 46.43 / 48.51 / 42.35 / 54.38 | best (texture + LBP) vs blend: site -0.01, CI [-2.00, +3.85]; camera -1.80: **not adopted**; GLCM is camera-sensitive |
+| 2026-11-28 | cnn_mnv3_grey / cnn_cnxt_grey | fine-tuned ImageNet CNN on Kaggle GPU (`scripts/cnn/train_cnn.py`): MobileNetV3-Small (seeds 0, 1) / ConvNeXt-Tiny (seed 0), grey 256 px views at 4.5 px/mm, mean embedding over views and photos, 11-way softmax head trained on the metric, BN frozen, last 3 stages tuned | | 47.68 / 49.34 | 50.18 / 54.53 | vs blend: site -6.70, CI [-14.55, -1.50] / -8.36, CI [-20.15, -1.35]: **significantly worse**; 3 of 13 sites better |
+| 2026-11-28 | cnn_mnv3_blend_v1 / cnn_cnxt_blend_v1 | blend and the CNN above, equal weights | | 43.33 / 44.17 | 44.03 / 45.98 | site -2.34, CI [-6.21, +0.33] / -3.18, CI [-8.72, +0.14]; camera -3.48 / -5.43: **not adopted** |
 
 Reference: public notebooks report honest CV of about 37-38 (leave one soil out) and 39-41 (site-grouped); the
 best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks/soil-psd-physics-not-deep-learning`).
@@ -176,7 +178,10 @@ Final picks selected on Kaggle by the owner on 2026-11-25: v1 and v2. Private sc
   (33.66 vs 33.70): little was lost by dropping v3. The "Wasserstein-1 dual-scale MIL" notebook (stratified 8-fold,
   not site-grouped, no outputs) lists GLCM, LBP, Lab colour, frozen ConvNeXt/DINOv2 with attention pooling and a
   fine-tuned ConvNeXt. Only GLCM/LBP was untried here and CPU-sized: tested (cooc_* runs), not adopted. A
-  fine-tuned CNN needs a GPU and a site-grouped protocol; not started two days before the deadline.
+  fine-tuned CNN was then run on Kaggle GPU with one fixed configuration per backbone and our site and camera CV
+  (cnn_* runs): both backbones and both v1 blends fail the adoption rule; with 24 soils the network does not reach
+  the texture model on unseen sites. Not tuned further (no budget for honest tuning before the deadline); final
+  picks stay v1 + v2.
 
 - 2026-11-25: **external labelled data reviewed (read-only, nothing downloaded).**
   (a) LUH "Deep Granulometry" (DOI 10.25835/61y9peiq) and "Visual Granulometry" (10.25835/etbkk0pb), Coenen et al.:
