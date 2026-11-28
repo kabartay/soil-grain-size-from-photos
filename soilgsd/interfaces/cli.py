@@ -20,6 +20,7 @@ from typing import Any
 import numpy as np
 
 from soilgsd import __version__
+from soilgsd.adapters.cooccurrence import CooccurrenceFeatures
 from soilgsd.adapters.deep import DeepFeatures
 from soilgsd.adapters.feature_cache import FeatureCache
 from soilgsd.adapters.files import KaggleFiles, read_curves
@@ -54,6 +55,9 @@ FEATURES: dict[str, Callable[[], FeatureExtractor]] = {
     "granulometry": GranulometryFeatures,
     "granulometry-coarse": lambda: GranulometryFeatures(sizes_mm=COARSE_SIZES_MM, flatten_mm=40.0),
     "dinov2": DeepFeatures,
+    "cooc": CooccurrenceFeatures,
+    "glcm": lambda: CooccurrenceFeatures(lbp_mm=()),
+    "lbp": lambda: CooccurrenceFeatures(glcm_mm=()),
 }
 """Named feature extractors; ``--features a b`` concatenates them column-wise."""
 

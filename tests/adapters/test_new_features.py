@@ -80,3 +80,37 @@ def test_visible_quantile():
     assert visible_quantile_mm(feats, sizes, 0.5) == pytest.approx(10**0.5, rel=0.05)
     with pytest.raises(ConfigurationError):
         visible_quantile_mm(feats, sizes, 1.5)
+
+
+def test_glcm_separates_fine_from_coarse_texture():
+    from soilgsd.adapters.cooccurrence import direction_offsets, glcm, glcm_stats, quantise
+
+    fine, coarse = quantise(_blobs(2), 16), quantise(_blobs(12), 16)
+    stats = {k: np.mean([glcm_stats(glcm(img, o, 16)) for o in direction_offsets(4)], axis=0)
+             for k, img in (("fine", fine), ("coarse", coarse))}  # fmt: skip
+    assert stats["coarse"][3] > stats["fine"][3]  # 4 px apart: still inside a 12 px grain, not a 2 px one
+    matrix = glcm(fine, (0, 1), 16)
+    assert np.isclose(matrix.sum(), 1.0) and np.allclose(matrix, matrix.T)
+    with pytest.raises(ConfigurationError):
+        glcm(fine, (0, 400), 16)
+
+
+def test_lbp_codes_are_rotation_invariant_shares():
+    from soilgsd.adapters.cooccurrence import LBP_BINS, lbp_histogram
+
+    img = _blobs(6)
+    shares = np.exp(lbp_histogram(img, 1.5))
+    assert shares.shape == (LBP_BINS,) and np.isclose(shares.sum(), 1.0, atol=1e-4)
+    assert np.allclose(lbp_histogram(np.rot90(img).copy(), 1.5), lbp_histogram(img, 1.5), atol=0.05)
+    with pytest.raises(ConfigurationError):
+        lbp_histogram(img, 0.5)
+
+
+def test_cooccurrence_validation():
+    from soilgsd.adapters.cooccurrence import CooccurrenceFeatures
+
+    assert CooccurrenceFeatures().width == 4 * 5 + 10 * 2
+    assert CooccurrenceFeatures(lbp_mm=()).width == 20
+    for bad in ({"glcm_mm": (), "lbp_mm": ()}, {"glcm_mm": (2.0, 1.0)}, {"lbp_mm": (0.1,)}, {"levels": 1}):
+        with pytest.raises(ConfigurationError):
+            CooccurrenceFeatures(**bad)  # type: ignore[arg-type]
