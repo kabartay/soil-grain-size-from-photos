@@ -29,7 +29,7 @@ mean log-weighted EMD (half the absolute error summed over the first ten points)
 | Pretrained-backbone features (DINOv2) on 4.5 px/mm tiles | done 2026-11-25: no gain |
 | Coarse-tail measurement (morphological granulometry) | done 2026-11-25: does not transfer to test photos |
 | Sand handling: route by predicted passing at 2 mm; fines prior for clean sands | idea |
-| External labelled data | LUH sets unsuitable; ETS Montreal (CC BY 4.0) not downloadable on 2026-11-25. **Check FRDR again on 2026-11-26/27** (owner agreed; 2026-11-26 12:07: FRDR unreachable, connection timed out from the Mac and refused from the fetch tool while doi.org still redirects to it; 2026-11-26 20:45: reachable again but still "No files uploaded ... currently being backed up", only a whole-dataset Globus route, licence CC BY 4.0 confirmed; 2026-11-27 10:07: unchanged, "No files uploaded ... currently being backed up", Globus only; one last check 2026-11-28, after which the idea is dropped and v1 + v2 stay the final picks): if the PSD table downloads on its own, v3 = v2 with data-driven clean-sand 0.2 / 0.63 mm points, shown to the owner before any upload; v3 replaces v2 only if re-selected before the deadline |
+| External labelled data | LUH sets unsuitable; ETS Montreal (CC BY 4.0) not downloadable on 2026-11-25. **Check FRDR again on 2026-11-26/27** (owner agreed; 2026-11-26 12:07: FRDR unreachable, connection timed out from the Mac and refused from the fetch tool while doi.org still redirects to it; 2026-11-26 20:45: reachable again but still "No files uploaded ... currently being backed up", only a whole-dataset Globus route, licence CC BY 4.0 confirmed; 2026-11-27 10:07: unchanged, "No files uploaded ... currently being backed up", Globus only; 2026-11-28 10:07 (cut-off): unchanged. **Dropped:** no v3; v1 + v2 stay the final picks): if the PSD table downloads on its own, v3 = v2 with data-driven clean-sand 0.2 / 0.63 mm points, shown to the owner before any upload; v3 replaces v2 only if re-selected before the deadline |
 
 ## 3. Decisions
 
@@ -179,6 +179,8 @@ Final picks selected on Kaggle by the owner on 2026-11-25: v1 and v2. Private sc
   On 2026-11-25 FRDR showed "No files uploaded ... currently being backed up": not downloadable. Its photos differ
   from ours (spread thin layer vs. packed tray surface); its 321 measured curves could set a data-driven gradation
   prior for clean sands (F(0.2), F(0.63) given fines under 5%) if a PSD table becomes downloadable on its own.
+  Re-checked 2026-11-26 (twice), 2026-11-27 (twice) and 2026-11-28 10:07: still no files. Dropped on the agreed
+  cut-off day; no external data is used, and the final picks stay v1 + v2.
 
 ## 7. Ideas not yet tried
 
