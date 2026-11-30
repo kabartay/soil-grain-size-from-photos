@@ -101,6 +101,8 @@ Private scores (read 2026-11-30 19:03 UTC from `kaggle competitions submissions`
 better pick, v2, counts. The fixed physical rules carried over from the public to the private soils: v2 beats v1 by
 32.7 on the 7 private soils (19.3 on the 3 public ones). Private LB rank **270** (owner, from the Kaggle page); public rank at close 284 of
 1071 teams. Not in the top 3, so no method delivery is due.
+Solution writeup drafted 2026-11-30 in `docs/kaggle-writeup.md` (figures from `scripts/writeup/make_figures.py`, gains
+in `docs/figures/gains_vs_v1.csv`); the owner posts it on Kaggle.
 
 ## 6. Findings
 

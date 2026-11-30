@@ -1,0 +1,25 @@
+run,label,scheme,gain,ci_low,ci_high
+blend_texture-colour,Colour features,site,+0.287,-2.556,+1.993
+blend_texture-colour,Colour features,camera,+0.053,-0.618,+1.154
+tgc_blend_a100,+ coarse granulometry,site,+0.973,-4.228,+5.014
+tgc_blend_a100,+ coarse granulometry,camera,-0.862,-4.142,+2.785
+g_blend,Granulometry alone,site,-3.994,-12.611,+5.397
+g_blend,Granulometry alone,camera,-11.735,-20.320,-4.227
+d_blend_a1000,DINOv2 alone,site,-3.251,-7.831,+2.717
+d_blend_a1000,DINOv2 alone,camera,-3.574,-7.967,+2.057
+bx_dblend,v1 + DINOv2 (1:1),site,-0.868,-3.280,+2.375
+bx_dblend,v1 + DINOv2 (1:1),camera,-0.895,-2.902,+1.710
+bal_blend_cap2,Site-balanced (cap 2),site,-0.541,-3.185,+1.893
+bal_blend_cap2,Site-balanced (cap 2),camera,-0.253,-1.712,+1.338
+abl_texture-std-grad,Feature subset (std + grad),site,+1.602,-0.764,+5.291
+abl_texture-std-grad,Feature subset (std + grad),camera,-8.230,-18.302,+0.256
+cooc_tl,+ LBP,site,-0.014,-2.002,+3.850
+cooc_tl,+ LBP,camera,-1.797,-4.627,+0.159
+cnn_mnv3_grey,MobileNetV3 fine-tuned,site,-6.695,-14.547,-1.502
+cnn_mnv3_grey,MobileNetV3 fine-tuned,camera,-9.632,-17.746,-3.123
+cnn_cnxt_grey,ConvNeXt-T fine-tuned,site,-8.356,-20.150,-1.350
+cnn_cnxt_grey,ConvNeXt-T fine-tuned,camera,-13.982,-25.911,-2.961
+cnn_mnv3_blend_v1,v1 + MobileNetV3 (1:1),site,-2.344,-6.207,+0.330
+cnn_mnv3_blend_v1,v1 + MobileNetV3 (1:1),camera,-3.482,-7.514,-0.325
+cnn_cnxt_blend_v1,v1 + ConvNeXt-T (1:1),site,-3.184,-8.723,+0.137
+cnn_cnxt_blend_v1,v1 + ConvNeXt-T (1:1),camera,-5.431,-11.374,-0.036

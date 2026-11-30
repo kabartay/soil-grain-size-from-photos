@@ -13,12 +13,12 @@ The task: from three to eight close-range phone photos of a soil sample, predict
 mass finer than each of eleven diameters from 0.002 mm (clay) to 200 mm (cobbles). There are 24 training soils and 10
 test soils. The score is a log-weighted earth mover's distance: the area between the true and predicted curves on a
 log-diameter axis, from 0 (perfect) to 500. The competition closes on 2026-11-30 at 11:00 UTC; only the private
-leaderboard (7 of the 10 test soils) counts.
+leaderboard (7 of the 10 test soils) counted.
 
-> **Status (2026-11-25).** Best site-grouped CV EMD **40.98**, against 112.87 for the best constant curve; public
-> notebooks report no honest CV below about 39. Final picks (selected 2026-11-25): **v1** (the model as validated; public LB 51.68 on
-> 3 soils) and **v2** = v1 plus fixed physical rules for soils outside the training range (clean sands, cobbles),
-> a deliberate hedge on the test sands' fines, which training data cannot settle.
+> **Final (competition closed 2026-11-30).** Private LB **28.95**, rank **270**, with **v2** = v1 plus two fixed
+> physical rules for soils outside the training range (clean sands, cobbles). v1, the model as validated (site-grouped
+> CV EMD 40.98 against 112.87 for the best constant curve), scored 61.66 on the private LB. The rules were written down
+> before submission and never tuned on the leaderboard. Solution writeup: [docs/kaggle-writeup.md](docs/kaggle-writeup.md).
 
 ## Contents
 
@@ -79,7 +79,12 @@ Mean EMD, lower is better. Every run, including those that did not help, is in
 
 Tried and not adopted (details in DESIGN.md): colour features, JPEG degradation of test photos, morphological
 granulometry (its signal does not transfer from training to test photos), frozen DINOv2 embeddings alone or
-blended, and site-balanced training (`--balance`). Public notebooks report the public leaderboard order running close to the reverse of honest CV.
+blended, site-balanced training (`--balance`), GLCM and LBP texture, and fine-tuned MobileNetV3 and ConvNeXt-T on
+Kaggle GPU (`scripts/cnn/`), alone or blended with v1.
+
+![Gain of each tried idea over v1](docs/figures/gains_vs_v1.png)
+
+Public notebooks report the public leaderboard order running close to the reverse of honest CV.
 
 ## Quick start
 
@@ -153,7 +158,7 @@ Errors raised on purpose derive from `SoilGsdError` (`DataError`, `Configuration
 Caches and submission files are written atomically. Checks to run before every commit:
 
 ```bash
-.venv/bin/python -m pytest              # 63 tests (includes every CLI command end to end)
+.venv/bin/python -m pytest              # 66 tests (includes every CLI command end to end)
 .venv/bin/ruff check soilgsd tests
 .venv/bin/mypy                          # strict
 ```
@@ -168,6 +173,7 @@ Caches and submission files are written atomically. Checks to run before every c
 | [docs/DESIGN.md](docs/DESIGN.md) | Decisions, every result, findings, next ideas |
 | [docs/SUBMISSION.md](docs/SUBMISSION.md) | How a submission is made and recorded |
 | [docs/METHOD.md](docs/METHOD.md) | Method description for the host (prize obligations): pipeline, parameters, reproduction |
+| [docs/kaggle-writeup.md](docs/kaggle-writeup.md) | Kaggle solution writeup; figures from `scripts/writeup/make_figures.py` |
 
 ## Rules, licences and data
 
