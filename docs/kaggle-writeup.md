@@ -1,7 +1,7 @@
 <!--
 Kaggle solution writeup, published 2026-11-30 at
 https://www.kaggle.com/competitions/soil-grain-size-from-photos/writeups/private-28-95-270th-texture-in-millimetres-and
-(Team tab > Create Solution Writeup).
+(Team tab > Create Solution Writeup); DOI 10.34740/KAGGLE/W/129472.
 Title (field, 80 max):     Private 28.95 (270th): texture in millimetres and two fixed physical rules
 Subtitle (field, 140 max): Texture measured at a common 4.5 px/mm, a ridge and nearest-neighbour model chosen by held-out site, and rules for soils outside training
 Card image:                docs/figures/writeup_card.png (560 x 280); media gallery: writeup_card_wide.png and gains_vs_v1_wide.png (16:9, 1600 x 900)
@@ -163,3 +163,17 @@ notebooks reporting CV near 33 use folds that split sites.
    https://www.kaggle.com/code/thunderdizzle/soil-grain-size-what-validates-and-what-doesn-t
 8. Yang Kuang Ou. Soil CDF Fix: Controlled Repair Comparison. Kaggle notebook (2026).
    https://www.kaggle.com/code/yangkuangou/soil-cdf-fix-controlled-repair-comparison
+
+## How to cite this solution
+
+```bibtex
+@article{mukharbek_organokov_2026,
+  title     = {Private 28.95 (270th): texture in millimetres and two fixed physical rules},
+  url       = {https://www.kaggle.com/w/129472},
+  DOI       = {10.34740/KAGGLE/W/129472},
+  journal   = {Kaggle},
+  publisher = {Kaggle},
+  author    = {Mukharbek Organokov},
+  year      = {2026}
+}
+```

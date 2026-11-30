@@ -31,6 +31,7 @@ leaderboard (7 of the 10 test soils) counted.
 - [Code](#code)
 - [Documentation](#documentation)
 - [Rules, licences and data](#rules-licences-and-data)
+- [Citation](#citation)
 
 ## Approach
 
@@ -185,3 +186,19 @@ Caches and submission files are written atomically. Checks to run before every c
   laboratory results for the test soils, and not the GRAI3 model or demo. The host has ruled that entries using any
   of these are ineligible for prizes.
 - **Public notebooks:** read for ideas only and credited in `docs/DESIGN.md`; none of their code is included.
+
+## Citation
+
+Solution writeup on Kaggle, DOI [10.34740/KAGGLE/W/129472](https://doi.org/10.34740/kaggle/w/129472):
+
+```bibtex
+@article{mukharbek_organokov_2026,
+  title     = {Private 28.95 (270th): texture in millimetres and two fixed physical rules},
+  url       = {https://www.kaggle.com/w/129472},
+  DOI       = {10.34740/KAGGLE/W/129472},
+  journal   = {Kaggle},
+  publisher = {Kaggle},
+  author    = {Mukharbek Organokov},
+  year      = {2026}
+}
+```

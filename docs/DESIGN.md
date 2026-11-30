@@ -104,6 +104,7 @@ better pick, v2, counts. The fixed physical rules carried over from the public t
 Solution writeup drafted 2026-11-30 in `docs/kaggle-writeup.md` (figures from `scripts/writeup/make_figures.py`, gains
 in `docs/figures/gains_vs_v1.csv`); published on Kaggle 2026-11-30:
 https://www.kaggle.com/competitions/soil-grain-size-from-photos/writeups/private-28-95-270th-texture-in-millimetres-and
+(DOI 10.34740/KAGGLE/W/129472).
 
 ## 6. Findings
 
