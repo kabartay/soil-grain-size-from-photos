@@ -18,7 +18,8 @@ leaderboard (7 of the 10 test soils) counted.
 > **Final (competition closed 2026-11-30).** Private LB **28.95**, rank **270**, with **v2** = v1 plus two fixed
 > physical rules for soils outside the training range (clean sands, cobbles). v1, the model as validated (site-grouped
 > CV EMD 40.98 against 112.87 for the best constant curve), scored 61.66 on the private LB. The rules were written down
-> before submission and never tuned on the leaderboard. Solution writeup: [docs/kaggle-writeup.md](docs/kaggle-writeup.md).
+> before submission and never tuned on the leaderboard. Solution writeup: [on Kaggle](https://www.kaggle.com/competitions/soil-grain-size-from-photos/writeups/private-28-95-270th-texture-in-millimetres-and)
+> (source [docs/kaggle-writeup.md](docs/kaggle-writeup.md)).
 
 ## Contents
 

@@ -1,5 +1,7 @@
 <!--
-Kaggle solution writeup (Team tab > Create Solution Writeup).
+Kaggle solution writeup, published 2026-11-30 at
+https://www.kaggle.com/competitions/soil-grain-size-from-photos/writeups/private-28-95-270th-texture-in-millimetres-and
+(Team tab > Create Solution Writeup).
 Title (field, 80 max):     Private 28.95 (270th): texture in millimetres and two fixed physical rules
 Subtitle (field, 140 max): Texture measured at a common 4.5 px/mm, a ridge and nearest-neighbour model chosen by held-out site, and rules for soils outside training
 Card image:                docs/figures/writeup_card.png (560 x 280); media gallery: writeup_card_wide.png and gains_vs_v1_wide.png (16:9, 1600 x 900)
