@@ -99,8 +99,8 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
 Final picks selected on Kaggle by the owner on 2026-11-25: v1 and v2. Competition closed 2026-11-30 11:00 UTC.
 Private scores (read 2026-11-30 19:03 UTC from `kaggle competitions submissions`): v2 **28.95**, v1 61.66; the
 better pick, v2, counts. The fixed physical rules carried over from the public to the private soils: v2 beats v1 by
-32.7 on the 7 private soils (19.3 on the 3 public ones). Public LB at close: rank 284 of 1071 teams (v2, 32.42); the
-CLI does not give the private rank.
+32.7 on the 7 private soils (19.3 on the 3 public ones). Private LB rank **270** (owner, from the Kaggle page); public rank at close 284 of
+1071 teams. Not in the top 3, so no method delivery is due.
 
 ## 6. Findings
 
