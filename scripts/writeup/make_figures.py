@@ -5,8 +5,8 @@ Reads ``docs/figures/gains_vs_v1.csv`` (site and camera gains over v1 with 95% s
 
 - ``docs/figures/gains_vs_v1.png``: interval plot of every tried idea against v1, and ``gains_vs_v1_wide.png``,
   the same at 16:9 (1600 x 900) for the media gallery;
-- ``docs/figures/writeup_card.png``: the 560 x 280 card image, and ``writeup_card_1280.png``, the same at
-  1280 x 640 for the media gallery (minimum 640 x 360); no competition data in either.
+- ``docs/figures/writeup_card.png``: the 560 x 280 card image, and ``writeup_card_wide.png``, the same at
+  16:9 (1600 x 900) for the media gallery; no competition data in either.
 
 Matplotlib is not a project dependency; run with::
 
@@ -67,11 +67,11 @@ def gains_figure(
     plt.close(fig)
 
 
-def card_figure(out: Path, dpi: float = 100) -> None:
+def card_figure(out: Path, size: tuple[float, float] = (5.6, 2.8), dpi: float = 100) -> None:
     """5.6 x 2.8 inch card (560 x 280 px at dpi 100): a schematic grading curve and the headline numbers."""
-    fig = plt.figure(figsize=(5.6, 2.8), dpi=dpi)
+    fig = plt.figure(figsize=size, dpi=dpi)
     fig.patch.set_facecolor("#f5f1e8")
-    ax = fig.add_axes((0.06, 0.16, 0.42, 0.72))
+    ax = fig.add_axes((0.1, 0.16, 0.39, 0.72))
     x = [0.002, 0.0063, 0.02, 0.063, 0.2, 0.63, 2, 6.3, 20, 63, 200]
     v1 = [6, 12, 22, 38, 60, 80, 93, 98, 100, 100, 100]
     v2 = [1, 2, 3, 5, 30, 70, 90, 97, 100, 100, 100]
@@ -101,7 +101,7 @@ def main() -> None:
     gains_figure(gains, FIGURES / "gains_vs_v1.png")
     gains_figure(gains, FIGURES / "gains_vs_v1_wide.png", size=(32 / 3, 6))  # 1600 x 900, 16:9 gallery
     card_figure(FIGURES / "writeup_card.png")
-    card_figure(FIGURES / "writeup_card_1280.png", dpi=1280 / 5.6)
+    card_figure(FIGURES / "writeup_card_wide.png", size=(6.4, 3.6), dpi=250)
 
 
 if __name__ == "__main__":

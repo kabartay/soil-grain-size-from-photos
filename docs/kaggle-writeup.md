@@ -2,7 +2,7 @@
 Kaggle solution writeup (Team tab > Create Solution Writeup).
 Title (field, 80 max):     Private 28.95 (270th): texture in millimetres and two fixed physical rules
 Subtitle (field, 140 max): Texture measured at a common 4.5 px/mm, a ridge and nearest-neighbour model chosen by held-out site, and rules for soils outside training
-Card image:                docs/figures/writeup_card.png (560 x 280); media gallery: writeup_card_1280.png and gains_vs_v1_wide.png (16:9)
+Card image:                docs/figures/writeup_card.png (560 x 280); media gallery: writeup_card_wide.png and gains_vs_v1_wide.png (16:9, 1600 x 900)
 Tags (2-5):                Computer Vision, Regression, Image, Tabular (pick from the editor's list)
 Images below load from the public GitHub repo (public since 2026-11-30). If the editor does not render external
 images, upload docs/figures/gains_vs_v1.png with its image button and replace the URL.
