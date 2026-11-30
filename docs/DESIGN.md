@@ -91,12 +91,16 @@ best eligible public pipeline reaches public LB 20.7 on 3 soils (`refs/notebooks
 
 ## 5. Submissions
 
-| Date | File | Config | sha | site CV | Public LB (3 soils) |
-|---|---|---|---|---|---|
-| 2026-11-24 | `submissions/v1_ridge_knn.csv` | `--model ridge+knn --param alpha=30` | 374aff4 | 40.98 | 51.68 |
-| 2026-11-25 | `submissions/v2_v1_priors.csv` | `apply-priors submissions/v1_ridge_knn.csv` | cc357c0 | (51.38 on training, see results) | 32.42 |
+| Date | File | Config | sha | site CV | Public LB (3 soils) | Private LB (7 soils) |
+|---|---|---|---|---|---|---|
+| 2026-11-24 | `submissions/v1_ridge_knn.csv` | `--model ridge+knn --param alpha=30` | 374aff4 | 40.98 | 51.68 | 61.66 |
+| 2026-11-25 | `submissions/v2_v1_priors.csv` | `apply-priors submissions/v1_ridge_knn.csv` | cc357c0 | (51.38 on training, see results) | 32.42 | **28.95** |
 
-Final picks selected on Kaggle by the owner on 2026-11-25: v1 and v2. Private scores appear after 2026-11-30.
+Final picks selected on Kaggle by the owner on 2026-11-25: v1 and v2. Competition closed 2026-11-30 11:00 UTC.
+Private scores (read 2026-11-30 19:03 UTC from `kaggle competitions submissions`): v2 **28.95**, v1 61.66; the
+better pick, v2, counts. The fixed physical rules carried over from the public to the private soils: v2 beats v1 by
+32.7 on the 7 private soils (19.3 on the 3 public ones). Public LB at close: rank 284 of 1071 teams (v2, 32.42); the
+CLI does not give the private rank.
 
 ## 6. Findings
 

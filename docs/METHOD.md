@@ -86,10 +86,10 @@ All choices were made on cross-validation, scored with a local copy of the compe
   because every test soil comes from a site absent from training;
 - leave one site out and train on one phone's photos only, predicting the other phone's.
 
-| Submission | Leave one soil out | Leave one site out | Site and camera out | Public leaderboard (3 soils) |
-| :--- | ---: | ---: | ---: | ---: |
-| v1 | 36.88 | 40.98 | 40.55 | 51.68 |
-| v2 | (rules not testable on training soils) | | | 32.42 |
+| Submission | Leave one soil out | Leave one site out | Site and camera out | Public leaderboard (3 soils) | Private leaderboard (7 soils) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| v1 | 36.88 | 40.98 | 40.55 | 51.68 | 61.66 |
+| v2 | (rules not testable on training soils) | | | 32.42 | 28.95 |
 
 A change was adopted only if the 95% bootstrap interval of its gain (resampling whole sites) lay above zero and the
 cross-camera score did not get worse. Variants that failed this rule (colour features, granulometry features, frozen

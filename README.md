@@ -72,10 +72,10 @@ Mean EMD, lower is better. Every run, including those that did not help, is in
 | Ridge on logit-PCA(3), alpha 30 | 39.65 | 42.72 | 42.70 |
 | Per-point median of the training curves | 97.25 | 112.87 | 118.43 |
 
-| Submission | Model | Site CV | Public LB (3 soils) |
-| :--- | :--- | ---: | ---: |
-| v1, 2026-11-24 | ridge + kNN blend | 40.98 | 51.68 |
-| v2, 2026-11-25 | v1 + fixed physical rules (`apply-priors`) | 51.38 on training soils (silty; expected cost of the bet) | 32.42 |
+| Submission | Model | Site CV | Public LB (3 soils) | Private LB (7 soils) |
+| :--- | :--- | ---: | ---: | ---: |
+| v1, 2026-11-24 | ridge + kNN blend | 40.98 | 51.68 | 61.66 |
+| v2, 2026-11-25 | v1 + fixed physical rules (`apply-priors`) | 51.38 on training soils (silty; expected cost of the bet) | 32.42 | 28.95 |
 
 Tried and not adopted (details in DESIGN.md): colour features, JPEG degradation of test photos, morphological
 granulometry (its signal does not transfer from training to test photos), frozen DINOv2 embeddings alone or
