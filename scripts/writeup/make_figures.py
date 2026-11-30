@@ -4,7 +4,8 @@ Reads ``docs/figures/gains_vs_v1.csv`` (site and camera gains over v1 with 95% s
 ``python -m soilgsd compare runs/blend.json runs/<run>.json``) and writes:
 
 - ``docs/figures/gains_vs_v1.png``: interval plot of every tried idea against v1;
-- ``docs/figures/writeup_card.png``: the 560 x 280 card image (no competition data in it).
+- ``docs/figures/writeup_card.png``: the 560 x 280 card image, and ``writeup_card_1280.png``, the same at
+  1280 x 640 for the media gallery (minimum 640 x 360); no competition data in either.
 
 Matplotlib is not a project dependency; run with::
 
@@ -61,9 +62,9 @@ def gains_figure(rows: dict[str, dict[str, tuple[float, float, float]]], out: Pa
     plt.close(fig)
 
 
-def card_figure(out: Path) -> None:
-    """560 x 280 card: a schematic grading curve and the headline numbers."""
-    fig = plt.figure(figsize=(5.6, 2.8), dpi=100)
+def card_figure(out: Path, dpi: float = 100) -> None:
+    """5.6 x 2.8 inch card (560 x 280 px at dpi 100): a schematic grading curve and the headline numbers."""
+    fig = plt.figure(figsize=(5.6, 2.8), dpi=dpi)
     fig.patch.set_facecolor("#f5f1e8")
     ax = fig.add_axes((0.06, 0.16, 0.42, 0.72))
     x = [0.002, 0.0063, 0.02, 0.063, 0.2, 0.63, 2, 6.3, 20, 63, 200]
@@ -93,6 +94,7 @@ def main() -> None:
     """Write both figures."""
     gains_figure(load_gains(FIGURES / "gains_vs_v1.csv"), FIGURES / "gains_vs_v1.png")
     card_figure(FIGURES / "writeup_card.png")
+    card_figure(FIGURES / "writeup_card_1280.png", dpi=1280 / 5.6)
 
 
 if __name__ == "__main__":
