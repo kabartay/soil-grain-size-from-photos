@@ -4,8 +4,8 @@ Title (field, 80 max):     Private 28.95 (270th): texture in millimetres and two
 Subtitle (field, 140 max): Texture measured at a common 4.5 px/mm, a ridge and nearest-neighbour model chosen by held-out site, and rules for soils outside training
 Card image:                docs/figures/writeup_card.png (560 x 280)
 Tags (2-5):                Computer Vision, Regression, Image, Tabular (pick from the editor's list)
-Images below point to the GitHub repo and render only once it is public. Otherwise upload the same files with the
-editor's image button and replace the URLs: docs/figures/gains_vs_v1.png
+Images below load from the public GitHub repo (public since 2026-11-30). If the editor does not render external
+images, upload docs/figures/gains_vs_v1.png with its image button and replace the URL.
 Links: the GitHub repo.
 -->
 

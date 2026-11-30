@@ -56,7 +56,6 @@ Personal Kaggle entry (not Finkele work). Repository, docs and chat are in Engli
 ## Git
 
 - Author `mukharbek.organokov@gmail.com`. No Claude or AI attribution trailers.
-- Remote github.com/kabartay/soil-grain-size-from-photos is **PRIVATE** until the competition ends (owner,
-  2026-11-24); the owner makes it public later. Before that, check nothing derived from the competition data
-  is tracked.
+- Remote github.com/kabartay/soil-grain-size-from-photos is **PUBLIC** since 2026-11-30 (owner, after the close).
+  Never commit anything derived from the competition data (labels, photos, per-soil curves).
 - Code licence: MIT (the winner licence in the rules needs a permissive grant).
