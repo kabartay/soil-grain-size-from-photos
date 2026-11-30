@@ -3,7 +3,8 @@
 Reads ``docs/figures/gains_vs_v1.csv`` (site and camera gains over v1 with 95% site-bootstrap intervals, copied from
 ``python -m soilgsd compare runs/blend.json runs/<run>.json``) and writes:
 
-- ``docs/figures/gains_vs_v1.png``: interval plot of every tried idea against v1;
+- ``docs/figures/gains_vs_v1.png``: interval plot of every tried idea against v1, and ``gains_vs_v1_wide.png``,
+  the same at 16:9 (1600 x 900) for the media gallery;
 - ``docs/figures/writeup_card.png``: the 560 x 280 card image, and ``writeup_card_1280.png``, the same at
   1280 x 640 for the media gallery (minimum 640 x 360); no competition data in either.
 
@@ -39,10 +40,14 @@ def load_gains(path: Path) -> dict[str, dict[str, tuple[float, float, float]]]:
     return rows
 
 
-def gains_figure(rows: dict[str, dict[str, tuple[float, float, float]]], out: Path) -> None:
+def gains_figure(
+    rows: dict[str, dict[str, tuple[float, float, float]]],
+    out: Path,
+    size: tuple[float, float] | None = None,
+) -> None:
     """Horizontal interval plot of site and camera gains over v1."""
     labels = list(rows)
-    fig, ax = plt.subplots(figsize=(8, 0.42 * len(labels) + 1.2), dpi=150)
+    fig, ax = plt.subplots(figsize=size or (8, 0.42 * len(labels) + 1.2), dpi=150)
     for i, label in enumerate(labels):
         y = len(labels) - 1 - i
         for scheme, colour, dy in (("site", SITE, 0.13), ("camera", CAMERA, -0.13)):
@@ -92,7 +97,9 @@ def card_figure(out: Path, dpi: float = 100) -> None:
 
 def main() -> None:
     """Write both figures."""
-    gains_figure(load_gains(FIGURES / "gains_vs_v1.csv"), FIGURES / "gains_vs_v1.png")
+    gains = load_gains(FIGURES / "gains_vs_v1.csv")
+    gains_figure(gains, FIGURES / "gains_vs_v1.png")
+    gains_figure(gains, FIGURES / "gains_vs_v1_wide.png", size=(32 / 3, 6))  # 1600 x 900, 16:9 gallery
     card_figure(FIGURES / "writeup_card.png")
     card_figure(FIGURES / "writeup_card_1280.png", dpi=1280 / 5.6)
 
